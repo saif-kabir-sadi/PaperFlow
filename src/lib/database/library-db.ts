@@ -1,0 +1,60 @@
+import Dexie, { type EntityTable } from "dexie";
+
+export interface DocumentRecord {
+  id: string;
+  fingerprint: string;
+  filename: string;
+  title?: string;
+  author?: string;
+  pageCount: number;
+  size: number;
+  importedAt: number;
+}
+
+interface DocumentFile {
+  documentId: string;
+  blob: Blob;
+}
+
+interface Thumbnail extends DocumentFile {
+  width: number;
+  height: number;
+}
+
+export function createLibraryDatabase(name: string) {
+  const database = new Dexie(name) as Dexie & {
+    documents: EntityTable<DocumentRecord, "id">;
+    documentFiles: EntityTable<DocumentFile, "documentId">;
+    thumbnails: EntityTable<Thumbnail, "documentId">;
+  };
+
+  database.version(1).stores({
+    documents: "id, &fingerprint, importedAt",
+    documentFiles: "documentId",
+    thumbnails: "documentId",
+  });
+  return database;
+}
+
+export const libraryDb = createLibraryDatabase("paperflow-library");
+
+export async function saveDocument(
+  record: DocumentRecord,
+  original: Blob,
+  thumbnail: Omit<Thumbnail, "documentId">,
+  database = libraryDb,
+) {
+  const { documents, documentFiles, thumbnails } = database;
+  return database.transaction(
+    "rw",
+    [documents, documentFiles, thumbnails],
+    async () => {
+      if (await documents.get({ fingerprint: record.fingerprint }))
+        return false;
+      await documents.add(record);
+      await documentFiles.add({ documentId: record.id, blob: original });
+      await thumbnails.add({ documentId: record.id, ...thumbnail });
+      return true;
+    },
+  );
+}
