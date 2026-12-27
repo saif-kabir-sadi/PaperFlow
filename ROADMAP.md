@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 1 is complete. Phase 2 is the next scheduled milestone.
+Phase 2 is complete. Phase 3 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -11,7 +11,7 @@ The repository began with a README. The planning checklist records the documenta
 - [ ] Define data models.
 - [ ] Define PDF rendering strategy.
 - [ ] Define annotation coordinate strategy.
-- [ ] Define local storage strategy.
+- [x] Define local storage strategy.
 - [ ] Define future cloud synchronization strategy.
 - [x] Create ROADMAP.md with checkboxes.
 - [x] Create AGENTS.md with development rules.
@@ -45,21 +45,28 @@ Acceptance
 
 ## Phase 2 — PDF Upload & Persistent Storage
 
-- [ ] Configure IndexedDB using Dexie.
-- [ ] Implement PDF file upload.
-- [ ] Implement drag-and-drop upload.
-- [ ] Support multiple PDF uploads.
-- [ ] Validate PDF files.
-- [ ] Handle invalid and corrupted PDFs.
-- [ ] Extract document metadata.
-- [ ] Detect duplicate documents using file fingerprints.
-- [ ] Store original PDF files as Blobs.
-- [ ] Generate first-page thumbnails.
-- [ ] Display upload progress.
-- [ ] Implement storage usage information.
-- [ ] Handle storage quota errors.
-- [ ] Request persistent browser storage when supported.
-- [ ] Preserve documents after browser refresh.
+- [x] Configure IndexedDB using Dexie.
+- [x] Implement PDF file upload.
+- [x] Implement drag-and-drop upload.
+- [x] Support multiple PDF uploads.
+- [x] Validate PDF files.
+- [x] Handle invalid and corrupted PDFs.
+- [x] Extract document metadata.
+- [x] Detect duplicate documents using file fingerprints.
+- [x] Store original PDF files as Blobs.
+- [x] Generate first-page thumbnails.
+- [x] Display upload progress.
+- [x] Implement storage usage information.
+- [x] Handle storage quota errors.
+- [x] Request persistent browser storage when supported.
+- [x] Preserve documents after browser refresh.
+
+Acceptance
+
+- [x] Uploaded PDFs remain available after reload.
+- [x] Multiple files can be uploaded.
+- [x] Duplicate files are handled gracefully.
+- [x] Original files remain unchanged.
 
 ## Phase 3 — Document Library
 

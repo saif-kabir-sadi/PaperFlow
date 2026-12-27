@@ -26,6 +26,10 @@ The built-in ImageGen tool created the artwork for [the library empty state](../
 
 ## Planned application layers
 
-Store PDF files as original blobs in IndexedDB, separate from metadata and thumbnails. Introduce versioned Dexie migrations alongside the storage feature. Keep the PDF rendering worker and canvas lifecycle inside the reader features. Keep annotation geometry in PDF page coordinates and transform it through PDF.js viewports so layout, zoom and rotation can change independently of storage. Cloud synchronization is an optional layer after the local workflow is complete.
+The reader will build on the PDF.js worker configuration introduced for import. Keep annotation geometry in PDF page coordinates and transform it through PDF.js viewports so layout, zoom and rotation can change independently of storage. Cloud synchronization is an optional layer after the local workflow is complete.
 
-Storage quotas, PDF canvas memory and browser differences in text selection require testing as those features are introduced. Current application data consists of the browser-local appearance preference.
+## Phase 2 import pipeline
+
+The library processes one file at a time. It checks the PDF header, fingerprints the original bytes with Web Crypto, and checks for duplicates before loading PDF.js. PDF.js runs with a bundled worker and same-origin CMaps, font data, WASM and color profiles. Import reads document metadata, renders a bounded first-page PNG, and releases the canvas and worker after processing. [PDF.js API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html)
+
+The library observes document metadata in IndexedDB. An import saves its metadata, original bytes and thumbnail in a single transaction, with a second duplicate check in the write transaction. See [Database](DATABASE.md).
