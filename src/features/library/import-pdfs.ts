@@ -52,7 +52,14 @@ async function importFile(file: File, progress: (stage: Stage) => void) {
     kind: "duplicate",
     message: "Already in your library.",
   } as const;
-  if (await libraryDb.documents.get({ fingerprint })) return duplicate;
+  const existing = await libraryDb.documents.get({ fingerprint });
+  if (existing?.trashedAt) {
+    return {
+      kind: "duplicate",
+      message: "Already in Trash. Restore it to return it to the library.",
+    } as const;
+  }
+  if (existing) return duplicate;
 
   progress("Reading PDF");
   const { inspectPdf, PdfImportError } = await import("@/lib/pdf/inspect-pdf");

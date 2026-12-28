@@ -1,9 +1,10 @@
-import { FileText, Files, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { useRef, useState } from "react";
 import emptyLibrary from "@/assets/empty-library.webp";
 import { Button } from "@/components/ui/button";
+import { DocumentBrowser } from "@/features/library/document-browser";
 import { usePdfImport } from "@/features/library/import-pdfs";
 import { ImportStatus } from "@/features/library/import-status";
 import { StorageUsage } from "@/features/library/storage-usage";
@@ -70,25 +71,14 @@ export function LibraryPage() {
           if (canImport) void start(Array.from(event.dataTransfer.files));
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-4 sm:px-6">
+        {state.status !== "ready" && (
           <h2
             id="all-documents"
-            className="flex items-center gap-2.5 text-sm font-semibold"
+            className="border-b border-border px-4 py-4 text-sm font-semibold sm:px-6"
           >
-            <Files
-              className="size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
             All documents
           </h2>
-          {state.status === "ready" && (
-            <span className="text-xs font-medium text-muted-foreground">
-              {isDragging && canImport
-                ? "Drop PDFs to import"
-                : `${documents.length} ${documents.length === 1 ? "document" : "documents"}`}
-            </span>
-          )}
-        </div>
+        )}
         {state.status === "loading" ? (
           <p className="p-5 text-sm text-muted-foreground" role="status">
             Loading local library…
@@ -100,23 +90,12 @@ export function LibraryPage() {
               Try again
             </Button>
           </div>
-        ) : documents.length === 0 ? (
-          <EmptyLibrary />
         ) : (
-          <ul aria-label="Saved PDFs" className="divide-y divide-border">
-            {documents.map(({ id, filename }) => (
-              <li
-                key={id}
-                className="flex items-start gap-3 px-4 py-3.5 text-sm sm:px-6"
-              >
-                <FileText
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-brand"
-                />
-                <span className="min-w-0 wrap-anywhere">{filename}</span>
-              </li>
-            ))}
-          </ul>
+          <DocumentBrowser
+            documents={documents}
+            empty={<EmptyLibrary />}
+            dragging={isDragging && canImport}
+          />
         )}
       </section>
       {state.status === "ready" && (

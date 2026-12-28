@@ -9,6 +9,10 @@ export interface DocumentRecord {
   pageCount: number;
   size: number;
   importedAt: number;
+  displayName?: string;
+  favorite?: boolean;
+  lastOpenedAt?: number;
+  trashedAt?: number;
 }
 
 interface DocumentFile {
