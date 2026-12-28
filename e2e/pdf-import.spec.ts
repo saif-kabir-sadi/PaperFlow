@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { PDFDocument, rgb } from "pdf-lib";
 
 async function pdfFile(name: string, title: string, pageCount = 1) {
@@ -216,4 +217,92 @@ test("reports a quota failure and can retry without partial records", async ({
   await expect(
     page.getByRole("list", { name: "Saved PDFs" }).getByText(file.name),
   ).toBeVisible();
+});
+
+test("manages documents across views and preserves the original download", async ({
+  page,
+  isMobile,
+}) => {
+  const first = await pdfFile("zebra.pdf", "Zebra", 2);
+  const second = await pdfFile("apple.pdf", "Apple");
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Add PDFs" })).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles([first, second]);
+  const list = page.getByRole("list", { name: "Saved PDFs" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.locator("img").first()).toBeVisible();
+  await expect(list.getByText(/2 pages ·/)).toBeVisible();
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.getByRole("button", { name: "List view" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByLabel("Sort documents").selectOption("name");
+  await expect(list.getByRole("listitem").first()).toContainText("apple.pdf");
+  await page.getByLabel("Search documents").fill("Zebra");
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+
+  const menu = (name: string) =>
+    page.getByRole("button", { name: `Actions for ${name}` }).click();
+  if (isMobile) await menu("zebra.pdf");
+  else
+    await list
+      .getByRole("listitem")
+      .filter({ hasText: "zebra.pdf" })
+      .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByLabel("Document name").fill("Field notes");
+  await page.getByRole("button", { name: "Save name" }).click();
+  const openNotes = list.getByRole("button", {
+    name: "Field notes",
+    exact: true,
+  });
+  await expect(openNotes).toBeVisible();
+  await menu("Field notes");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Download original" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("zebra.pdf");
+  expect(await readFile(await download.path())).toEqual(first.buffer);
+  await page.getByLabel("Search documents").clear();
+  await page.getByLabel("Select all", { exact: true }).check();
+  await page.getByRole("button", { name: "Favorite selected" }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+
+  const [original] = await Promise.all([
+    page.waitForEvent("popup"),
+    openNotes.click(),
+  ]);
+  await original.close();
+  await page.getByRole("button", { name: "Recent", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list.getByText("Field notes")).toBeVisible();
+
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.getByLabel("Select all", { exact: true }).check();
+  await page.getByRole("button", { name: "Trash selected" }).click();
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await page.getByLabel("Select all", { exact: true }).check();
+  await page.getByRole("button", { name: "Restore selected" }).click();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await menu("Field notes");
+  await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
+  await menu("Field notes");
+  await page.getByRole("menuitem", { name: "Delete permanently" }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(list.getByText("Field notes")).toBeVisible();
+  await menu("Field notes");
+  await page.getByRole("menuitem", { name: "Delete permanently" }).click();
+  await page
+    .getByRole("button", { name: "Delete permanently", exact: true })
+    .click();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await page.reload();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(list.getByText("apple.pdf")).toBeVisible();
 });
