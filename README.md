@@ -1,6 +1,6 @@
 # PaperFlow
 
-PaperFlow is a local-first PDF workspace under development. Phase 2 adds local PDF import and persistent browser storage.
+PaperFlow is a local-first PDF workspace under development. Phase 3 adds document browsing and management on top of local PDF import.
 
 ## Start locally
 
@@ -22,6 +22,12 @@ Choose **Add PDFs** or drop files onto the **All documents** panel. You can impo
 Original PDFs are stored byte-for-byte in IndexedDB alongside separate metadata and first-page thumbnails. Import runs locally and requires HTTPS or localhost for browser fingerprinting. Unlock password-protected files before importing them. Each import reads one complete PDF into memory and checks its structure and first page.
 
 The storage panel shows total original PDF bytes and the browser's estimate when available. You can request persistent storage from that panel. The browser decides whether to grant it. The library is specific to this browser profile and origin, and clearing site data removes it.
+
+## Manage your library
+
+Switch between grid and list views to see first-page previews, page counts and file sizes. Search by display name, original filename, PDF title or author. Sort by name, file size, page count or recency.
+
+Use a document's actions menu or right-click it to rename it, favorite it, download the original or move it to Trash. Opening a document uses the browser's PDF viewer in a new tab and adds it to Recent. Use the checkboxes for bulk favorites, trash, restore and permanent deletion. Trash keeps original files until you confirm permanent deletion. Downloads use the original filename and source bytes.
 
 ## Verification
 

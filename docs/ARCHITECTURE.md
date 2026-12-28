@@ -33,3 +33,9 @@ The reader will build on the PDF.js worker configuration introduced for import. 
 The library processes one file at a time. It checks the PDF header, fingerprints the original bytes with Web Crypto, and checks for duplicates before loading PDF.js. PDF.js runs with a bundled worker and same-origin CMaps, font data, WASM and color profiles. Import reads document metadata, renders a bounded first-page PNG, and releases the canvas and worker after processing. [PDF.js API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html)
 
 The library observes document metadata in IndexedDB. An import saves its metadata, original bytes and thumbnail in a single transaction, with a second duplicate check in the write transaction. See [Database](DATABASE.md).
+
+## Phase 3 document management
+
+The library derives search, sorting, selection and active views from metadata. Each visible or nearby document loads its own thumbnail Blob and releases the object URL when it unmounts. Opening or downloading an original fetches its Blob on demand. Opening records the last access time and hands the PDF to the browser viewer.
+
+Document actions use transactions to check the current Trash state before changing records. Documents can be restored without touching either Blob, and permanent deletion removes the metadata, original and thumbnail together.

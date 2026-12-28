@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added searchable grid and list views with previews, document size and page count, sorting, Favorites and Recent.
+- Added display-name editing, context menus, original downloads, multi-selection and bulk actions.
+- Added Trash, restore and confirmed permanent deletion of documents and their stored previews.
 - Added multi-file PDF selection and drag-and-drop with progress and per-file results.
 - Added local PDF validation, byte-identical deduplication, metadata extraction and first-page previews stored in IndexedDB.
 - Added storage usage, a persistent storage request and recovery from quota failures.

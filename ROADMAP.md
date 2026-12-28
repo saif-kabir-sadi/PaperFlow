@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 2 is complete. Phase 3 is the next scheduled milestone.
+Phase 3 is complete. Phase 4 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -70,22 +70,22 @@ Acceptance
 
 ## Phase 3 — Document Library
 
-- [ ] Implement document grid view.
-- [ ] Implement document list view.
-- [ ] Implement document cards.
-- [ ] Display PDF thumbnails.
-- [ ] Display page count and file size.
-- [ ] Rename documents.
-- [ ] Favorite and unfavorite documents.
-- [ ] Implement recent documents.
-- [ ] Implement document search.
-- [ ] Implement sorting and filtering.
-- [ ] Implement multi-select.
-- [ ] Implement bulk actions.
-- [ ] Implement context menus.
-- [ ] Implement trash and restore.
-- [ ] Implement permanent deletion with confirmation.
-- [ ] Implement download original PDF.
+- [x] Implement document grid view.
+- [x] Implement document list view.
+- [x] Implement document cards.
+- [x] Display PDF thumbnails.
+- [x] Display page count and file size.
+- [x] Rename documents.
+- [x] Favorite and unfavorite documents.
+- [x] Implement recent documents.
+- [x] Implement document search.
+- [x] Implement sorting and filtering.
+- [x] Implement multi-select.
+- [x] Implement bulk actions.
+- [x] Implement context menus.
+- [x] Implement trash and restore.
+- [x] Implement permanent deletion with confirmation.
+- [x] Implement download original PDF.
 
 ## Phase 4 — Core PDF Reader
 
