@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { readerRoute } from "@/app/navigation";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import { documentName } from "@/features/library/document-view";
@@ -28,7 +30,7 @@ export type DocumentAction =
   | "delete";
 
 const actions = {
-  open: { label: "Open original", icon: ExternalLink },
+  open: { label: "Open PDF", icon: ExternalLink },
   download: { label: "Download original", icon: Download },
   rename: { label: "Rename", icon: Pencil },
   favorite: { label: "Add to favorites", icon: Star },
@@ -176,15 +178,13 @@ export function DocumentItem({
                 {name}
               </span>
             ) : (
-              <button
-                type="button"
-                onClick={() => onAction("open")}
-                disabled={busy}
+              <Link
+                to={readerRoute.to(document.id)}
                 title={name}
                 className="block max-w-full truncate rounded-sm text-left text-sm font-semibold hover:text-brand"
               >
                 {name}
-              </button>
+              </Link>
             )}
             <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
               {document.pageCount} {document.pageCount === 1 ? "page" : "pages"}{" "}

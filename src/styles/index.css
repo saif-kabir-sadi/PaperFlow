@@ -6,6 +6,7 @@
   --font-sans:
     "Inter Variable", "Noto Sans Bengali Variable", system-ui, sans-serif;
   --color-background: var(--background);
+  --color-reader-board: var(--reader-board);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -40,6 +41,7 @@
   color-scheme: light;
   --radius: 0.625rem;
   --background: #f7f8fa;
+  --reader-board: #e8eaf0;
   --foreground: #18181b;
   --card: #fff;
   --card-foreground: var(--foreground);
@@ -70,6 +72,7 @@
 .dark {
   color-scheme: dark;
   --background: #111113;
+  --reader-board: #121216;
   --foreground: #fafafa;
   --card: #1a1a1e;
   --popover: #242429;

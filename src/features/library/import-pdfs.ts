@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { libraryDb, saveDocument } from "@/lib/database/library-db";
+import type { PdfPasswordRequest } from "@/lib/pdf/load-pdf";
 
 type Stage =
   "Checking file" | "Reading PDF" | "Creating thumbnail" | "Saving locally";
@@ -16,6 +17,7 @@ interface ImportState {
     total: number;
   } | null;
   results: ImportResult[];
+  passwordRequest: PdfPasswordRequest | null;
   start: (files: File[]) => Promise<void>;
   dismiss: () => void;
 }
@@ -35,7 +37,11 @@ export function isQuotaError(error: unknown): boolean {
   return false;
 }
 
-async function importFile(file: File, progress: (stage: Stage) => void) {
+async function importFile(
+  file: File,
+  progress: (stage: Stage) => void,
+  onPassword: (request: PdfPasswordRequest) => void,
+) {
   const header = await file.slice(0, 1024).text();
   if (!/%PDF-\d\.\d/.test(header)) {
     return {
@@ -65,7 +71,11 @@ async function importFile(file: File, progress: (stage: Stage) => void) {
   const { inspectPdf, PdfImportError } = await import("@/lib/pdf/inspect-pdf");
   let parsed;
   try {
-    parsed = await inspectPdf(bytes, () => progress("Creating thumbnail"));
+    parsed = await inspectPdf(
+      bytes,
+      () => progress("Creating thumbnail"),
+      onPassword,
+    );
   } catch (error) {
     if (error instanceof PdfImportError)
       return { kind: "error", message: error.message } as const;
@@ -94,6 +104,7 @@ async function importFile(file: File, progress: (stage: Stage) => void) {
 export const usePdfImport = create<ImportState>((set, get) => ({
   progress: null,
   results: [],
+  passwordRequest: null,
   dismiss: () => set({ results: [] }),
   async start(files) {
     if (get().progress || !files.length) return;
@@ -111,7 +122,21 @@ export const usePdfImport = create<ImportState>((set, get) => ({
       update("Checking file");
       let result;
       try {
-        result = await importFile(file, update);
+        result = await importFile(file, update, (request) =>
+          set({
+            passwordRequest: {
+              incorrect: request.incorrect,
+              submit(password) {
+                set({ passwordRequest: null });
+                request.submit(password);
+              },
+              cancel() {
+                set({ passwordRequest: null });
+                request.cancel();
+              },
+            },
+          }),
+        );
       } catch (error) {
         result = {
           kind: "error",
@@ -124,6 +149,6 @@ export const usePdfImport = create<ImportState>((set, get) => ({
         results: [...state.results, { filename: file.name, ...result }],
       }));
     }
-    set({ progress: null });
+    set({ progress: null, passwordRequest: null });
   },
 }));

@@ -5,7 +5,9 @@ import {
   DocumentDialog,
   type PendingDocumentAction,
 } from "@/features/library/document-dialog";
-import { accessOriginal } from "@/features/library/original-pdf";
+import { useNavigate } from "react-router";
+import { readerRoute } from "@/app/navigation";
+import { downloadOriginal } from "@/features/library/original-pdf";
 import {
   DocumentItem,
   type DocumentAction,
@@ -36,6 +38,7 @@ export function DocumentBrowser({
   dragging: boolean;
 }) {
   const [view, setView] = useState<LibraryView>("All documents");
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("default");
   const [grid, setGrid] = useState(true);
@@ -62,12 +65,8 @@ export function DocumentBrowser({
       await operation();
       if (clearSelection) setSelection([]);
       setPending(undefined);
-    } catch (reason) {
-      setError(
-        reason instanceof Error && reason.message.startsWith("Allow pop-ups")
-          ? reason.message
-          : "The action could not be completed. Try again.",
-      );
+    } catch {
+      setError("The action could not be completed. Try again.");
     } finally {
       setBusy(false);
     }
@@ -80,8 +79,10 @@ export function DocumentBrowser({
       setPending({ kind: "rename", id: record.id });
     } else if (action === "delete") {
       setPending({ kind: "delete", ids: [record.id] });
-    } else if (action === "open" || action === "download") {
-      void run(() => accessOriginal(record.id, action));
+    } else if (action === "open") {
+      void navigate(readerRoute.to(record.id));
+    } else if (action === "download") {
+      void run(() => downloadOriginal(record.id));
     } else {
       void run(() => updateDocuments([record.id], action));
     }

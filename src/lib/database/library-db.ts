@@ -13,6 +13,8 @@ export interface DocumentRecord {
   favorite?: boolean;
   lastOpenedAt?: number;
   trashedAt?: number;
+  lastReadPage?: number;
+  passwordProtected?: boolean;
 }
 
 interface DocumentFile {
@@ -45,7 +47,7 @@ export const libraryDb = createLibraryDatabase("paperflow-library");
 export async function saveDocument(
   record: DocumentRecord,
   original: Blob,
-  thumbnail: Omit<Thumbnail, "documentId">,
+  thumbnail: Omit<Thumbnail, "documentId"> | undefined,
   database = libraryDb,
 ) {
   const { documents, documentFiles, thumbnails } = database;
@@ -57,7 +59,8 @@ export async function saveDocument(
         return false;
       await documents.add(record);
       await documentFiles.add({ documentId: record.id, blob: original });
-      await thumbnails.add({ documentId: record.id, ...thumbnail });
+      if (thumbnail)
+        await thumbnails.add({ documentId: record.id, ...thumbnail });
       return true;
     },
   );

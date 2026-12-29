@@ -74,7 +74,27 @@ export async function getOriginal(
         throw new Error("The original PDF is unavailable.");
       if (markOpened)
         await database.documents.update(id, { lastOpenedAt: Date.now() });
-      return { blob: file.blob, filename: record.filename };
+      return { blob: file.blob, filename: record.filename, record };
     },
   );
+}
+
+export function saveReadingPosition(
+  id: string,
+  page: number,
+  database = libraryDb,
+) {
+  return database.documents
+    .where("id")
+    .equals(id)
+    .and((record) => !record.trashedAt)
+    .modify({ lastReadPage: page });
+}
+
+export function markDocumentOpened(id: string, database = libraryDb) {
+  return database.documents
+    .where("id")
+    .equals(id)
+    .and((record) => !record.trashedAt)
+    .modify({ lastOpenedAt: Date.now() });
 }

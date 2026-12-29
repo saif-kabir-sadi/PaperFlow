@@ -1,11 +1,12 @@
 import { Check, CircleAlert, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PdfPasswordForm } from "@/components/shared/pdf-password-form";
 import { usePdfImport } from "@/features/library/import-pdfs";
 
 const icons = { saved: Check, duplicate: Copy, error: CircleAlert };
 
 export function ImportStatus() {
-  const { progress, results, dismiss } = usePdfImport();
+  const { progress, results, dismiss, passwordRequest } = usePdfImport();
   if (!progress && results.length === 0) return null;
   const saved = results.filter((result) => result.kind === "saved").length;
   return (
@@ -37,6 +38,14 @@ export function ImportStatus() {
           value={progress.completed}
           max={progress.total}
         />
+      )}
+      {passwordRequest && (
+        <div className="mt-4 max-w-sm">
+          <PdfPasswordForm
+            request={passwordRequest}
+            cancelLabel="Skip this PDF"
+          />
+        </div>
       )}
       {results.length > 0 && (
         <ul className="mt-2 divide-y divide-border text-sm">

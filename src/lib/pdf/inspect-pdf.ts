@@ -1,12 +1,4 @@
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  PasswordException,
-  VerbosityLevel,
-} from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-
-GlobalWorkerOptions.workerSrc = workerUrl;
+import { loadPdf, type PdfPasswordRequest } from "@/lib/pdf/load-pdf";
 
 export class PdfImportError extends Error {}
 
@@ -18,21 +10,34 @@ function readMetadata(value: unknown, key: string) {
     : undefined;
 }
 
-export async function inspectPdf(bytes: ArrayBuffer, onPreview: () => void) {
-  const assets = `${import.meta.env.BASE_URL}pdf-assets/`;
-  const task = getDocument({
-    data: new Uint8Array(bytes),
-    stopAtErrors: true,
-    verbosity: VerbosityLevel.ERRORS,
-    cMapUrl: `${assets}cmaps/`,
-    cMapPacked: true,
-    standardFontDataUrl: `${assets}standard_fonts/`,
-    wasmUrl: `${assets}wasm/`,
-    iccUrl: `${assets}iccs/`,
+export async function inspectPdf(
+  bytes: ArrayBuffer,
+  onPreview: () => void,
+  onPassword: (request: PdfPasswordRequest) => void,
+) {
+  let passwordProtected = false;
+  let canceled = false;
+  const task = loadPdf(bytes, (request) => {
+    passwordProtected = true;
+    onPassword({
+      ...request,
+      cancel: () => {
+        canceled = true;
+        request.cancel();
+      },
+    });
   });
   try {
     const pdf = await task.promise;
     if (pdf.numPages < 1) throw new Error("Missing pages");
+    if (passwordProtected) {
+      await pdf.getPage(1);
+      return {
+        pageCount: pdf.numPages,
+        passwordProtected,
+        thumbnail: undefined,
+      };
+    }
     const { info } = await pdf.getMetadata();
     const page = await pdf.getPage(1);
     onPreview();
@@ -67,12 +72,11 @@ export async function inspectPdf(bytes: ArrayBuffer, onPreview: () => void) {
     } finally {
       canvas.width = canvas.height = 0;
     }
-  } catch (error) {
-    if (error instanceof PasswordException) {
+  } catch {
+    if (canceled)
       throw new PdfImportError(
-        "Unlock this password-protected PDF before importing it.",
+        "Password entry canceled. This PDF was not imported.",
       );
-    }
     throw new PdfImportError(
       "This PDF could not be read. It may be damaged or use unsupported features.",
     );
