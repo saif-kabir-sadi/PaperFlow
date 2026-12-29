@@ -6,7 +6,7 @@ import {
 } from "@/lib/database/document-actions";
 import type { DocumentRecord } from "@/lib/database/library-db";
 import { loadPdf, type PdfPasswordRequest } from "@/lib/pdf/load-pdf";
-import type { Size } from "@/features/reader/reader-layout";
+import { clampPage, type Size } from "@/features/reader/reader-layout";
 
 type ReaderState =
   | { kind: "loading"; record?: DocumentRecord }
@@ -16,7 +16,7 @@ type ReaderState =
       kind: "ready";
       record: DocumentRecord;
       pdf: PDFDocumentProxy;
-      sizes: Size[];
+      initialSize: Size;
     };
 
 export function useReaderDocument(id: string) {
@@ -70,29 +70,20 @@ export function useReaderDocument(id: string) {
         });
         const pdf = await task.promise;
         if (pdf.numPages < 1) throw new Error("Missing pages");
-        const sizes: Size[] = [];
-        for (let start = 1; start <= pdf.numPages && !disposed; start += 8) {
-          const pages = await Promise.all(
-            Array.from(
-              { length: Math.min(8, pdf.numPages - start + 1) },
-              (_, index) => pdf.getPage(start + index),
-            ),
-          );
-          for (const page of pages) {
-            const { width, height } = page.getViewport({ scale: 1 });
-            sizes.push(
-              Number.isFinite(width) &&
-                Number.isFinite(height) &&
-                width > 0 &&
-                height > 0
-                ? { width, height }
-                : { width: 612, height: 792 },
-            );
-          }
-        }
+        const first = await pdf.getPage(
+          clampPage(document.lastReadPage ?? 1, pdf.numPages),
+        );
+        const { width, height } = first.getViewport({ scale: 1 });
+        const initialSize =
+          Number.isFinite(width) &&
+          Number.isFinite(height) &&
+          width > 0 &&
+          height > 0
+            ? { width, height }
+            : { width: 612, height: 792 };
         if (disposed) return;
         void markDocumentOpened(id).catch(() => undefined);
-        setState({ kind: "ready", record: document, pdf, sizes });
+        setState({ kind: "ready", record: document, pdf, initialSize });
       } catch {
         if (!disposed)
           setState({

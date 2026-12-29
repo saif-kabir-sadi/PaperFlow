@@ -40,32 +40,62 @@ const actions = {
   delete: { label: "Delete permanently", icon: Trash2 },
 };
 
+const thumbnailListeners = new Map<Element, (visible: boolean) => void>();
+let thumbnailObserver: IntersectionObserver | undefined;
+
+function watchThumbnail(element: Element, update: (visible: boolean) => void) {
+  thumbnailObserver ??= new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries)
+        thumbnailListeners.get(entry.target)?.(entry.isIntersecting);
+    },
+    { rootMargin: "200px" },
+  );
+  thumbnailListeners.set(element, update);
+  thumbnailObserver.observe(element);
+  return () => {
+    thumbnailObserver?.unobserve(element);
+    thumbnailListeners.delete(element);
+    if (thumbnailListeners.size === 0) {
+      thumbnailObserver?.disconnect();
+      thumbnailObserver = undefined;
+    }
+  };
+}
+
 function Thumbnail({ id, grid }: { id: string; grid: boolean }) {
   const [source, setSource] = useState<string>();
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let disposed = false;
+    const element = frame.current;
+    if (!element) return;
+    let generation = 0;
     let url: string | undefined;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        observer.disconnect();
-        void libraryDb.thumbnails
-          .get(id)
-          .then((thumbnail) => {
-            if (disposed || !thumbnail) return;
-            url = URL.createObjectURL(thumbnail.blob);
-            setSource(url);
-          })
-          .catch(() => undefined);
-      },
-      { rootMargin: "160px" },
-    );
-    if (frame.current) observer.observe(frame.current);
-    return () => {
-      disposed = true;
-      observer.disconnect();
+    function release() {
       if (url) URL.revokeObjectURL(url);
+      url = undefined;
+    }
+    const unwatch = watchThumbnail(element, (visible) => {
+      const request = ++generation;
+      if (!visible) {
+        release();
+        setSource(undefined);
+        return;
+      }
+      if (url) return;
+      void libraryDb.thumbnails
+        .get(id)
+        .then((thumbnail) => {
+          if (request !== generation || !thumbnail) return;
+          url = URL.createObjectURL(thumbnail.blob);
+          setSource(url);
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      generation += 1;
+      unwatch();
+      release();
     };
   }, [id]);
 

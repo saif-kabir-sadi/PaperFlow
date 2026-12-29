@@ -1,84 +1,185 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
-import { saveReadingPosition } from "@/lib/database/document-actions";
 import { PdfCanvas } from "@/features/reader/pdf-canvas";
+import { RasterCache } from "@/features/reader/raster-cache";
 import { ReaderFrame } from "@/features/reader/reader-frame";
 import {
   BOARD_PADDING,
   PAGE_GAP,
+  anchorPage,
   clampPage,
   getFitScale,
+  pageIndexAt,
+  pageLayout,
   rotateSize,
   scalePercent,
   visibleSpread,
+  type Point,
   type ReadingMode,
   type Size,
   type Zoom,
 } from "@/features/reader/reader-layout";
 import { ReaderToolbar } from "@/features/reader/reader-toolbar";
+import { RenderQueue } from "@/features/reader/render-queue";
+import { useReaderGestures } from "@/features/reader/use-reader-gestures";
+import { saveReadingPosition } from "@/lib/database/document-actions";
+
+const ZOOM_SETTLE_MS = 150;
 
 export function ReaderViewer({
   id,
   title,
   pdf,
-  sizes,
+  initialSize,
   savedPage,
 }: {
   id: string;
   title: string;
   pdf: PDFDocumentProxy;
-  sizes: Size[];
+  initialSize: Size;
   savedPage?: number;
 }) {
-  const count = sizes.length;
+  const count = pdf.numPages;
   const [page, setPage] = useState(() => clampPage(savedPage ?? 1, count));
   const [mode, setMode] = useState<ReadingMode>("continuous");
   const [zoom, setZoom] = useState<Zoom>("page");
   const [rotation, setRotation] = useState(0);
-  const [anchor, setAnchor] = useState(0);
+  const [jump, setJump] = useState(0);
   const [viewport, setViewport] = useState<Size>();
+  const [pixelRatio, setPixelRatio] = useState(
+    () => window.devicePixelRatio || 1,
+  );
+  const [settledScale, setSettledScale] = useState<number>();
   const [fullscreen, setFullscreen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [measured, setMeasured] = useState(() => new Map<number, Size>());
+  const [cache] = useState(() => new RasterCache());
+  const [queue] = useState(() => new RenderQueue());
   const frame = useRef<HTMLElement>(null);
   const board = useRef<HTMLDivElement>(null);
-  const stack = useRef<HTMLDivElement>(null);
-  const lastScroll = useRef(0);
   const currentPage = useRef(page);
-  const rotated = sizes.map((size) => rotateSize(size, rotation));
-  const pages =
+  const pinnedPage = useRef(true);
+  const lastOffset = useRef<Point>({ x: 0, y: 0 });
+  const pendingPoint = useRef<Point>(undefined);
+  const previous = useRef<{
+    layout: ReturnType<typeof pageLayout>;
+    mode: ReadingMode;
+    jump: number;
+  }>(undefined);
+  const scrollFrame = useRef(0);
+  const shownPage = mode === "continuous" ? null : page;
+  const pages = useMemo(
+    () =>
+      shownPage === null
+        ? null
+        : mode === "spread"
+          ? visibleSpread(shownPage, count)
+          : [shownPage],
+    [shownPage, mode, count],
+  );
+  const sizes = useMemo(
+    () =>
+      Array.from({ length: count }, (_, index) =>
+        rotateSize(measured.get(index + 1) ?? initialSize, rotation),
+      ),
+    [count, measured, initialSize, rotation],
+  );
+  const scale = useMemo(
+    () =>
+      viewport
+        ? getFitScale(
+            zoom,
+            pages ? pages.map((number) => sizes[number - 1]!) : sizes,
+            viewport,
+            mode,
+          )
+        : 1,
+    [zoom, pages, sizes, viewport, mode],
+  );
+  const layout = useMemo(
+    () =>
+      pageLayout(sizes, pages, scale, viewport?.width ?? 0, mode === "spread"),
+    [sizes, pages, scale, viewport?.width, mode],
+  );
+
+  // Consume the mutable virtualizer locally. Its state never enters a memoized page.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: mode === "continuous" ? count : 0,
+    enabled: mode === "continuous",
+    getScrollElement: () => board.current,
+    estimateSize: (index) => layout.slots[index]!.height,
+    paddingStart: BOARD_PADDING,
+    paddingEnd: BOARD_PADDING,
+    gap: PAGE_GAP,
+    overscan: 2,
+    useFlushSync: false,
+  });
+  const visible =
     mode === "continuous"
-      ? sizes.map((_, index) => index + 1)
-      : mode === "spread"
-        ? visibleSpread(page, count)
-        : [page];
-  const measure =
-    mode === "continuous"
-      ? rotated
-      : pages.map((number) => rotated[number - 1]!);
-  const scale = viewport ? getFitScale(zoom, measure, viewport, mode) : 1;
+      ? virtualizer.getVirtualItems().map(({ index }) => ({
+          slot: layout.slots[index]!,
+          priority:
+            index >= (virtualizer.range?.startIndex ?? 0) &&
+            index <= (virtualizer.range?.endIndex ?? 0)
+              ? 0
+              : 1,
+        }))
+      : layout.slots.map((slot) => ({ slot, priority: 0 }));
+
+  const onSize = useCallback(
+    (number: number, size: Size) => {
+      setMeasured((values) => {
+        const existing = values.get(number) ?? initialSize;
+        if (existing.width === size.width && existing.height === size.height)
+          return values;
+        return new Map(values).set(number, size);
+      });
+    },
+    [initialSize],
+  );
 
   useEffect(() => {
     const element = board.current;
     if (!element) return;
-    const measureBoard = () =>
-      setViewport((previous) => {
-        const width = element.clientWidth;
-        const height = element.clientHeight;
-        return previous?.width === width && previous.height === height
-          ? previous
-          : { width, height };
-      });
-    measureBoard();
-    const observer = new ResizeObserver(measureBoard);
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      setViewport((prior) =>
+        prior?.width === width && prior.height === height
+          ? prior
+          : { width, height },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const density = matchMedia(`(resolution: ${pixelRatio}dppx)`);
+    const changed = () => setPixelRatio(window.devicePixelRatio || 1);
+    density.addEventListener("change", changed);
+    changed();
+    return () => density.removeEventListener("change", changed);
+  }, [pixelRatio]);
+
+  useEffect(() => {
+    if (!viewport || settledScale === scale) return;
+    const timer = window.setTimeout(
+      () => setSettledScale(scale),
+      settledScale === undefined ? 0 : ZOOM_SETTLE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [viewport, scale, settledScale]);
 
   useEffect(() => {
     const changed = () =>
@@ -87,18 +188,67 @@ export function ReaderViewer({
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
 
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(scrollFrame.current);
+      // Page cleanups first return detached canvases to the session cache.
+      queueMicrotask(() => cache.clear());
+    },
+    [cache],
+  );
+
+  useReaderGestures(board, scalePercent(scale), (value, point) => {
+    if (value === zoom) return;
+    pinnedPage.current = false;
+    pendingPoint.current = point;
+    setZoom(value);
+  });
+
   useLayoutEffect(() => {
     const element = board.current;
     if (!element || !viewport) return;
-    if (mode === "continuous") {
-      const slot = stack.current?.children[currentPage.current - 1];
-      if (slot instanceof HTMLElement)
-        element.scrollTop = slot.offsetTop - BOARD_PADDING;
-    } else {
-      element.scrollTop = 0;
+    const prior = previous.current;
+    previous.current = { layout, mode, jump };
+    if (mode === "continuous" && prior?.layout !== layout)
+      virtualizer.measure();
+    if (prior?.layout === layout && prior.jump === jump && prior.mode === mode)
+      return;
+    const focus = pendingPoint.current ?? {
+      x: viewport.width / 2,
+      y: Math.min(96, viewport.height / 4),
+    };
+    pendingPoint.current = undefined;
+    const target =
+      mode === "continuous"
+        ? layout.slots[currentPage.current - 1]
+        : (layout.slots.find(({ number }) => number === currentPage.current) ??
+          layout.slots[0]);
+    if (!target) return;
+    let offset = {
+      x: Math.max(0, target.left - BOARD_PADDING),
+      y: target.top - BOARD_PADDING,
+    };
+    if (!pinnedPage.current && prior?.mode === mode && prior.jump === jump) {
+      const old =
+        mode === "continuous"
+          ? prior.layout.slots[
+              pageIndexAt(prior.layout.slots, lastOffset.current.y + focus.y)
+            ]
+          : (prior.layout.slots.find(
+              (slot) => lastOffset.current.x + focus.x < slot.left + slot.width,
+            ) ?? prior.layout.slots.at(-1));
+      const next =
+        old &&
+        (mode === "continuous"
+          ? layout.slots[old.number - 1]
+          : layout.slots.find(({ number }) => number === old.number));
+      if (old && next)
+        offset = anchorPage(old, next, lastOffset.current, focus);
     }
-    lastScroll.current = element.scrollTop;
-  }, [anchor, mode, rotation, scale, viewport]);
+    element.scrollTop = offset.y;
+    element.scrollLeft = offset.x;
+    lastOffset.current = { x: element.scrollLeft, y: element.scrollTop };
+  }, [jump, mode, layout, viewport, virtualizer]);
 
   const changePage = useCallback(
     (next: number) => {
@@ -114,8 +264,9 @@ export function ReaderViewer({
   );
 
   function goTo(next: number) {
+    pinnedPage.current = true;
     changePage(next);
-    setAnchor((value) => value + 1);
+    setJump((value) => value + 1);
   }
 
   function step(direction: -1 | 1) {
@@ -130,34 +281,29 @@ export function ReaderViewer({
 
   function trackScroll() {
     const element = board.current;
-    const content = stack.current;
-    if (
-      mode !== "continuous" ||
-      !element ||
-      !content ||
-      element.scrollTop === lastScroll.current ||
-      !content.children.length
-    )
-      return;
-    lastScroll.current = element.scrollTop;
-    if (element.scrollTop <= 1) {
-      changePage(1);
-      return;
-    }
-    if (element.scrollTop + element.clientHeight >= element.scrollHeight - 1) {
-      changePage(count);
-      return;
-    }
-    const line = element.scrollTop + Math.min(96, element.clientHeight / 4);
-    let low = 0;
-    let high = content.children.length - 1;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      const slot = content.children[mid] as HTMLElement;
-      if (slot.offsetTop <= line) low = mid;
-      else high = mid - 1;
-    }
-    changePage(low + 1);
+    if (!element) return;
+    const { scrollTop: y, scrollLeft: x } = element;
+    const changedY = lastOffset.current.y !== y;
+    const changedX = lastOffset.current.x !== x;
+    lastOffset.current = { x, y };
+    if (changedX || changedY) pinnedPage.current = false;
+    if (mode !== "continuous" || !changedY) return;
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => {
+      // A zoom or jump may have replaced this frame's layout.
+      if (previous.current?.layout !== layout || lastOffset.current.y !== y)
+        return;
+      if (y <= 1) changePage(1);
+      else if (y + element.clientHeight >= element.scrollHeight - 1)
+        changePage(count);
+      else
+        changePage(
+          pageIndexAt(
+            layout.slots,
+            y + Math.min(96, element.clientHeight / 4),
+          ) + 1,
+        );
+    });
   }
 
   async function toggleFullscreen() {
@@ -182,8 +328,14 @@ export function ReaderViewer({
         canFullscreen={Boolean(document.fullscreenEnabled)}
         onPage={goTo}
         onStep={step}
-        onMode={setMode}
-        onZoom={setZoom}
+        onMode={(next) => {
+          if (next !== mode) pinnedPage.current = true;
+          setMode(next);
+        }}
+        onZoom={(next) => {
+          if (next !== zoom) pinnedPage.current = false;
+          setZoom(next);
+        }}
         onRotate={() => setRotation((value) => (value + 90) % 360)}
         onFullscreen={() => void toggleFullscreen()}
       />
@@ -200,7 +352,7 @@ export function ReaderViewer({
         role="region"
         aria-label="PDF pages"
         tabIndex={0}
-        className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-reader-board focus-visible:outline-offset-[-3px]"
+        className="relative min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-contain bg-reader-board [overflow-anchor:none] focus-visible:outline-offset-[-3px]"
         onScroll={trackScroll}
         onKeyDown={(event) => {
           if (
@@ -217,21 +369,29 @@ export function ReaderViewer({
         }}
       >
         <div
-          ref={stack}
-          className={`flex min-h-full w-max min-w-full ${mode === "spread" ? "flex-row items-start justify-center" : "flex-col items-center"}`}
-          style={{ gap: PAGE_GAP, padding: BOARD_PADDING }}
+          style={{ height: layout.height, width: layout.width }}
+          className="relative min-h-full min-w-full"
         >
           {viewport &&
-            pages.map((number) => (
-              <PdfCanvas
-                key={number}
-                pdf={pdf}
-                number={number}
-                size={rotated[number - 1]!}
-                scale={scale}
-                rotation={rotation}
-                eager={mode !== "continuous"}
-              />
+            visible.map(({ slot, priority }) => (
+              <div
+                key={slot.number}
+                style={{ top: slot.top, left: slot.left }}
+                className="absolute"
+              >
+                <PdfCanvas
+                  pdf={pdf}
+                  number={slot.number}
+                  size={slot}
+                  rasterScale={settledScale ?? scale}
+                  rotation={rotation}
+                  pixelRatio={pixelRatio}
+                  priority={priority}
+                  cache={cache}
+                  queue={queue}
+                  onSize={onSize}
+                />
+              </div>
             ))}
         </div>
       </div>

@@ -16,11 +16,13 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "profile:reader": "node scripts/profile-reader.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.1",
     "@fontsource-variable/noto-sans-bengali": "6.0.0",
+    "@tanstack/react-virtual": "3.15.5",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "dexie": "4.4.7",

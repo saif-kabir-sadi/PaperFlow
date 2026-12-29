@@ -1,122 +1,160 @@
-import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
+import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Size } from "@/features/reader/reader-layout";
+import {
+  releaseCanvas,
+  type Raster,
+  type RasterCache,
+} from "@/features/reader/raster-cache";
+import type { RenderQueue } from "@/features/reader/render-queue";
 
-export function PdfCanvas({
+export const PdfCanvas = memo(function PdfCanvas({
   pdf,
   number,
   size,
-  scale,
+  rasterScale,
   rotation,
-  eager,
+  pixelRatio,
+  priority,
+  cache,
+  queue,
+  onSize,
 }: {
   pdf: PDFDocumentProxy;
   number: number;
   size: Size;
-  scale: number;
+  rasterScale: number;
   rotation: number;
-  eager: boolean;
+  pixelRatio: number;
+  priority: number;
+  cache: RasterCache;
+  queue: RenderQueue;
+  onSize: (number: number, size: Size) => void;
 }) {
-  const slot = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [seen, setSeen] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const displayed = useRef<Raster>(undefined);
+  const work = useRef<ReturnType<RenderQueue["enqueue"]>>(undefined);
+  const currentPriority = useRef(priority);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{
-    key: string;
-    status: "ready" | "error";
-  }>();
-  const key = `${scale}:${rotation}:${attempt}`;
-  const status = result?.key === key ? result.status : "loading";
-  const active = eager || seen;
+  const [failedKey, setFailedKey] = useState("");
+  const key = `${rasterScale}:${rotation}:${pixelRatio}`;
+  const requestKey = `${key}:${attempt}`;
 
   useEffect(() => {
-    const target = slot.current;
-    if (!target || active) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) setSeen(true);
-    });
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [active]);
+    currentPriority.current = priority;
+    work.current?.prioritize(priority);
+  }, [priority]);
 
   useEffect(() => {
-    const element = canvas.current;
-    if (!element || !active) return;
-    let disposed = false;
-    let rendering: RenderTask | undefined;
-    async function render(target: HTMLCanvasElement) {
+    const element = host.current;
+    if (!element) return;
+    displayed.current = cache.take(number);
+    if (displayed.current) element.replaceChildren(displayed.current.canvas);
+    return () => {
+      if (displayed.current) cache.put(number, displayed.current);
+      displayed.current = undefined;
+    };
+  }, [cache, number]);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    if (displayed.current?.rotation !== rotation && displayed.current) {
+      releaseCanvas(displayed.current.canvas);
+      displayed.current = undefined;
+    }
+    if (displayed.current?.key === key) return;
+
+    const job = queue.enqueue(currentPriority.current, async (signal) => {
+      let page: PDFPageProxy | undefined;
+      let canvas: HTMLCanvasElement | undefined;
+      let rendering: RenderTask | undefined;
+      const cancel = () => rendering?.cancel();
       try {
-        const page = await pdf.getPage(number);
-        if (disposed) return;
+        page = await pdf.getPage(number);
+        if (signal.aborted) return;
+        const native = page.getViewport({ scale: 1 });
+        if (
+          !Number.isFinite(native.width) ||
+          !Number.isFinite(native.height) ||
+          native.width <= 0 ||
+          native.height <= 0
+        ) {
+          throw new Error("Invalid page dimensions");
+        }
+        onSize(number, { width: native.width, height: native.height });
+
         const viewport = page.getViewport({
-          scale,
+          scale: rasterScale,
           rotation: (page.rotate + rotation) % 360,
         });
         const { width, height } = viewport;
-        if (
-          !Number.isFinite(width) ||
-          !Number.isFinite(height) ||
-          width <= 0 ||
-          height <= 0
-        )
-          throw new Error("Invalid page dimensions");
-        // Limit backing allocation for unusually large pages while keeping CSS geometry.
-        const rasterScale = Math.min(
-          window.devicePixelRatio || 1,
+        const density = Math.min(
+          pixelRatio,
           8192 / Math.max(width, height),
-          Math.sqrt(8_000_000 / (width * height)),
+          Math.sqrt(6_000_000 / (width * height)),
         );
-        target.width = Math.max(1, Math.floor(width * rasterScale));
-        target.height = Math.max(1, Math.floor(height * rasterScale));
+        canvas = document.createElement("canvas");
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", `PDF page ${number}`);
+        canvas.dataset.rendered = "false";
+        canvas.dataset.rotation = String(rotation);
+        canvas.className = "block h-full w-full";
+        canvas.width = Math.max(1, Math.floor(width * density));
+        canvas.height = Math.max(1, Math.floor(height * density));
         rendering = page.render({
-          canvas: target,
+          canvas,
           viewport,
-          transform: [target.width / width, 0, 0, target.height / height, 0, 0],
+          transform: [canvas.width / width, 0, 0, canvas.height / height, 0, 0],
           background: "#ffffff",
         });
+        signal.addEventListener("abort", cancel, { once: true });
         await rendering.promise;
-        if (!disposed) setResult({ key, status: "ready" });
+        if (signal.aborted) return;
+        canvas.dataset.rendered = "true";
+        if (displayed.current) releaseCanvas(displayed.current.canvas);
+        element.replaceChildren(canvas);
+        displayed.current = { key, canvas, rotation };
+        canvas = undefined;
+        setFailedKey("");
       } catch {
-        if (!disposed) setResult({ key, status: "error" });
+        if (!signal.aborted) setFailedKey(requestKey);
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        if (canvas) releaseCanvas(canvas);
+        page?.cleanup();
       }
-    }
-    void render(element);
+    });
+    work.current = job;
     return () => {
-      disposed = true;
-      rendering?.cancel();
-      element.width = element.height = 0;
+      job.cancel();
+      work.current = undefined;
     };
-  }, [pdf, number, scale, rotation, active, key]);
+  }, [
+    pdf,
+    number,
+    rasterScale,
+    rotation,
+    pixelRatio,
+    key,
+    requestKey,
+    queue,
+    onSize,
+  ]);
 
   return (
     <article
-      ref={slot}
       data-page={number}
       aria-label={`Page ${number}`}
-      className="relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-float"
+      className="group relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-float"
       style={{
-        width: Math.max(1, size.width * scale),
-        height: Math.max(1, size.height * scale),
+        width: Math.max(1, size.width),
+        height: Math.max(1, size.height),
       }}
     >
-      <canvas
-        ref={canvas}
-        role="img"
-        aria-label={`PDF page ${number}`}
-        data-rendered={status === "ready"}
-        className={`block h-full w-full ${status === "ready" ? "" : "invisible"}`}
-      />
-      {status === "loading" && active && (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 p-[8%] motion-safe:animate-pulse"
-        >
-          <div className="mb-4 h-2 w-1/2 rounded-full bg-slate-200" />
-          <div className="h-2 w-3/4 rounded-full bg-slate-100" />
-        </div>
-      )}
-      {status === "error" && (
+      <div ref={host} className="absolute inset-0" />
+      {failedKey === requestKey ? (
         <div className="absolute inset-0 overflow-auto bg-card p-3 text-center text-sm">
           <p role="alert" className="mb-2">
             Page {number} could not be rendered.
@@ -128,7 +166,15 @@ export function PdfCanvas({
             Retry page
           </Button>
         </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 p-[8%] group-has-[canvas]:invisible motion-safe:animate-pulse"
+        >
+          <div className="mb-4 h-2 w-1/2 rounded-full bg-slate-200" />
+          <div className="h-2 w-3/4 rounded-full bg-slate-100" />
+        </div>
       )}
     </article>
   );
-}
+});

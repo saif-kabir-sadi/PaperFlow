@@ -56,3 +56,80 @@ export function getFitScale(
 export function scalePercent(scale: number) {
   return Math.max(1, Math.round((scale / CSS_POINT) * 100));
 }
+
+export interface PageSlot extends Size {
+  number: number;
+  top: number;
+  left: number;
+}
+
+export function pageLayout(
+  sizes: Size[],
+  pages: number[] | null,
+  scale: number,
+  viewportWidth: number,
+  spread: boolean,
+) {
+  const numbers = pages ?? sizes.map((_, index) => index + 1);
+  const slots: PageSlot[] = numbers.map((number) => ({
+    number,
+    width: Math.max(1, sizes[number - 1]!.width * scale),
+    height: Math.max(1, sizes[number - 1]!.height * scale),
+    top: BOARD_PADDING,
+    left: BOARD_PADDING,
+  }));
+  const paperWidth = spread
+    ? slots.reduce(
+        (sum, slot) => sum + slot.width,
+        PAGE_GAP * Math.max(0, slots.length - 1),
+      )
+    : slots.reduce((max, slot) => Math.max(max, slot.width), 0);
+  const width = Math.max(viewportWidth, paperWidth + BOARD_PADDING * 2);
+  let top = BOARD_PADDING;
+  let left = (width - paperWidth) / 2;
+  for (const slot of slots) {
+    slot.left = spread ? left : (width - slot.width) / 2;
+    slot.top = top;
+    if (spread) left += slot.width + PAGE_GAP;
+    else top += slot.height + PAGE_GAP;
+  }
+  const height = spread
+    ? slots.reduce((max, slot) => Math.max(max, slot.height), 0) +
+      BOARD_PADDING * 2
+    : top - PAGE_GAP + BOARD_PADDING;
+  return { slots, width, height };
+}
+
+export function pageIndexAt(slots: PageSlot[], offset: number) {
+  let low = 0;
+  let high = slots.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (slots[middle]!.top <= offset) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export function anchorPage(
+  previous: PageSlot,
+  next: PageSlot,
+  offset: Point,
+  focus: Point,
+) {
+  return {
+    x:
+      next.left +
+      ((offset.x + focus.x - previous.left) / previous.width) * next.width -
+      focus.x,
+    y:
+      next.top +
+      ((offset.y + focus.y - previous.top) / previous.height) * next.height -
+      focus.y,
+  };
+}

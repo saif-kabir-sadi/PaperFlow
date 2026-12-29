@@ -26,7 +26,7 @@ function ReaderDocument({ id }: { id: string }) {
         id={id}
         title={title}
         pdf={state.pdf}
-        sizes={state.sizes}
+        initialSize={state.initialSize}
         savedPage={state.record.lastReadPage}
       />
     );
