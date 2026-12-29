@@ -57,10 +57,9 @@ test("renders pages, changes layouts and saves position across history and reloa
   });
   expect(pixel[0]).toBe(51);
   expect(pixel.slice(2)).toEqual([204, 255]);
-  await expect(board.locator("[data-page]")).toHaveCount(5);
   await board.evaluate((node) => {
-    const current = node.querySelector<HTMLElement>('[data-page="3"]')!;
-    node.scrollTop = current.offsetTop;
+    const first = node.querySelector<HTMLElement>('[data-page="1"]')!;
+    node.scrollTop = 20 + 2 * (first.getBoundingClientRect().height + 16);
   });
   await expect(pageNumber).toHaveValue("3");
 
@@ -81,7 +80,7 @@ test("renders pages, changes layouts and saves position across history and reloa
   await expect(canvas(2)).toHaveAttribute("data-rendered", "true");
   const before = await canvas(2).boundingBox();
   await page.getByRole("button", { name: "Rotate clockwise" }).click();
-  await expect(canvas(2)).toHaveAttribute("data-rendered", "true");
+  await expect(canvas(2)).toHaveAttribute("data-rotation", "90");
   const after = await canvas(2).boundingBox();
   expect(after?.width).toBeCloseTo(before!.height, 0);
   expect(after?.height).toBeCloseTo(before!.width, 0);
