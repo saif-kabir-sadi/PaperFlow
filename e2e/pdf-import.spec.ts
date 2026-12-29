@@ -253,7 +253,7 @@ test("manages documents across views and preserves the original download", async
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByLabel("Document name").fill("Field notes");
   await page.getByRole("button", { name: "Save name" }).click();
-  const openNotes = list.getByRole("button", {
+  const openNotes = list.getByRole("link", {
     name: "Field notes",
     exact: true,
   });
@@ -271,11 +271,11 @@ test("manages documents across views and preserves the original download", async
   await page.getByRole("button", { name: "Favorites", exact: true }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
 
-  const [original] = await Promise.all([
-    page.waitForEvent("popup"),
-    openNotes.click(),
-  ]);
-  await original.close();
+  await openNotes.click();
+  await expect(
+    page.getByRole("toolbar", { name: "PDF reading controls" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to library" }).click();
   await page.getByRole("button", { name: "Recent", exact: true }).click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByText("Field notes")).toBeVisible();
