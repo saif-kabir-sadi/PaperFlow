@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 3 is complete. Phase 4 is the next scheduled milestone.
+Phase 4 is complete. Phase 5 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -89,27 +89,27 @@ Acceptance
 
 ## Phase 4 — Core PDF Reader
 
-- [ ] Integrate PDF.js.
-- [ ] Configure PDF.js web worker.
-- [ ] Render PDF pages.
-- [ ] Implement continuous vertical scrolling.
-- [ ] Implement single-page mode.
-- [ ] Implement two-page mode.
-- [ ] Implement page navigation.
-- [ ] Implement jump to page.
-- [ ] Implement page number input.
-- [ ] Implement zoom in and out.
-- [ ] Implement custom zoom percentage.
-- [ ] Implement fit to width.
-- [ ] Implement fit to page.
-- [ ] Implement page rotation.
-- [ ] Implement fullscreen.
-- [ ] Implement browser history navigation.
-- [ ] Handle password-protected PDFs.
-- [ ] Implement loading skeletons.
-- [ ] Implement rendering error recovery.
-- [ ] Automatically save last reading position.
-- [ ] Restore reading position when reopening.
+- [x] Integrate PDF.js.
+- [x] Configure PDF.js web worker.
+- [x] Render PDF pages.
+- [x] Implement continuous vertical scrolling.
+- [x] Implement single-page mode.
+- [x] Implement two-page mode.
+- [x] Implement page navigation.
+- [x] Implement jump to page.
+- [x] Implement page number input.
+- [x] Implement zoom in and out.
+- [x] Implement custom zoom percentage.
+- [x] Implement fit to width.
+- [x] Implement fit to page.
+- [x] Implement page rotation.
+- [x] Implement fullscreen.
+- [x] Implement browser history navigation.
+- [x] Handle password-protected PDFs.
+- [x] Implement loading skeletons.
+- [x] Implement rendering error recovery.
+- [x] Automatically save last reading position.
+- [x] Restore reading position when reopening.
 
 ## Phase 5 — Performance & Smooth Rendering
 

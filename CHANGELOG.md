@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added an in-app PDF reader with continuous, single and two-page modes, page jumping, zoom, fit controls, rotation and fullscreen.
+- Added per-document reading position, browser history support, loading skeletons and render retry.
+- Added password prompts for protected PDFs during import and reading, preserving only the encrypted original.
+
 - Added searchable grid and list views with previews, document size and page count, sorting, Favorites and Recent.
 - Added display-name editing, context menus, original downloads, multi-selection and bulk actions.
 - Added Trash, restore and confirmed permanent deletion of documents and their stored previews.

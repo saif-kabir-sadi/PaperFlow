@@ -26,7 +26,7 @@ The built-in ImageGen tool created the artwork for [the library empty state](../
 
 ## Planned application layers
 
-The reader will build on the PDF.js worker configuration introduced for import. Keep annotation geometry in PDF page coordinates and transform it through PDF.js viewports so layout, zoom and rotation can change independently of storage. Cloud synchronization is an optional layer after the local workflow is complete.
+Keep annotation geometry in PDF page coordinates and transform it through PDF.js viewports so layout, zoom and rotation can change independently of storage. Cloud synchronization is an optional layer after the local workflow is complete.
 
 ## Phase 2 import pipeline
 
@@ -36,6 +36,14 @@ The library observes document metadata in IndexedDB. An import saves its metadat
 
 ## Phase 3 document management
 
-The library derives search, sorting, selection and active views from metadata. Each visible or nearby document loads its own thumbnail Blob and releases the object URL when it unmounts. Opening or downloading an original fetches its Blob on demand. Opening records the last access time and hands the PDF to the browser viewer.
+The library derives search, sorting, selection and active views from metadata. Each visible or nearby document loads its own thumbnail Blob and releases the object URL when it unmounts. Opening or downloading an original fetches its Blob on demand. The in-app reader records the last access time after loading the document.
 
 Document actions use transactions to check the current Trash state before changing records. Documents can be restored without touching either Blob, and permanent deletion removes the metadata, original and thumbnail together.
+
+## Phase 4 reader
+
+React Router gives each stored document a lazy-loaded `/read/:documentId` route. Import and reading share the same local PDF.js worker configuration. Reader sessions destroy their loading task and worker on navigation or retry.
+
+Page slots use their original PDF viewport dimensions. Continuous mode establishes the complete scroll layout, draws a page when it first enters view, and retains its canvas for that view. Single and two-page modes mount the selected page or spread. Canvas renders preserve each page's intrinsic rotation and add the user's rotation. A render cap bounds backing pixels while keeping CSS dimensions usable for zoom and scroll. [PDF.js page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html)
+
+The reader anchors explicit navigation and layout changes to the active page. Continuous scrolling updates the saved page as it moves through those slots. Native fullscreen is optional based on browser support. [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API)
