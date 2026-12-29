@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Virtualized continuous page rendering, prioritized visible PDF work and bounded the cache of reusable canvases.
+- Added trackpad and touchscreen zoom gestures, immediate bitmap previews, and full-resolution redraws that preserve the focal point.
+- Reduced document opening work by measuring pages on demand and released library thumbnail URLs outside the viewport.
+- Added 520-page, cache, gesture and render profiling coverage.
+
 - Added an in-app PDF reader with continuous, single and two-page modes, page jumping, zoom, fit controls, rotation and fullscreen.
 - Added per-document reading position, browser history support, loading skeletons and render retry.
 - Added password prompts for protected PDFs during import and reading, preserving only the encrypted original.

@@ -1,6 +1,6 @@
 # PaperFlow
 
-PaperFlow is a local-first PDF workspace under development. Phase 4 adds an in-app PDF reader on top of local import and document management.
+PaperFlow is a local-first PDF workspace under development. Phase 5 improves rendering, scrolling and zooming in the in-app PDF reader.
 
 ## Start locally
 
@@ -35,6 +35,8 @@ Select a document name to open the reader. Choose continuous scrolling, single-p
 
 PaperFlow saves the current page for each document and restores it when you reopen the reader or reload the page. Browser Back and Forward move between the library and reader. Arrow Left and Arrow Right move between pages or spreads when the PDF area has keyboard focus. A failed page render can be retried in place.
 
+Pinch with two fingers on a touchscreen or use trackpad pinch to zoom around the gesture. You can also hold Ctrl or Cmd while scrolling over the PDF. Ordinary scrolling pans the document. The reader previews the zoom immediately and sharpens the pages after the gesture settles.
+
 ## Verification
 
 ```sh
@@ -52,3 +54,5 @@ Playwright serves the built application and checks desktop and mobile layouts. S
 For static hosting, serve `dist/` and configure HTML fallback to `index.html` for client-side routes, including direct visits to `/appearance`.
 
 See [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), the [Roadmap](ROADMAP.md) and the [Changelog](CHANGELOG.md).
+
+Run `npm run profile:reader` after building to profile a generated 520-page PDF. See the [reader performance report](docs/READER_PERFORMANCE.md) for the measurement method and results.

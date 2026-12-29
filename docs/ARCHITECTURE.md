@@ -44,6 +44,14 @@ Document actions use transactions to check the current Trash state before changi
 
 React Router gives each stored document a lazy-loaded `/read/:documentId` route. Import and reading share the same local PDF.js worker configuration. Reader sessions destroy their loading task and worker on navigation or retry.
 
-Page slots use their original PDF viewport dimensions. Continuous mode establishes the complete scroll layout, draws a page when it first enters view, and retains its canvas for that view. Single and two-page modes mount the selected page or spread. Canvas renders preserve each page's intrinsic rotation and add the user's rotation. A render cap bounds backing pixels while keeping CSS dimensions usable for zoom and scroll. [PDF.js page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html)
+Canvas renders preserve each page's intrinsic rotation and add the user's rotation. Single and two-page layouts mount the selected page or spread. The reader anchors explicit navigation and layout changes to the active page. Continuous scrolling updates the saved page as it moves through those slots. Native fullscreen is optional based on browser support. [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API)
 
-The reader anchors explicit navigation and layout changes to the active page. Continuous scrolling updates the saved page as it moves through those slots. Native fullscreen is optional based on browser support. [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API)
+## Phase 5 rendering and scrolling
+
+Continuous mode measures the opening page, estimates the rest of the scroll track and updates dimensions when pages are fetched. TanStack Virtual mounts the visible range and two additional pages on either side when available. The scroll geometry keeps the active document point stable when estimates change. [TanStack Virtual API](https://tanstack.com/virtual/latest/docs/api/virtualizer)
+
+The render queue runs at most two tasks and gives visible pages priority. A page leaving the window cancels queued or running work. Completed detached canvases can be reused through a per-document cache limited to six entries or 12 million backing pixels, whichever comes first. Eviction and document exit release canvas backing stores. The reader refreshes raster resolution for display density changes and caps each backing store at six million pixels. Layout dimensions remain independent of raster resolution. [PDF.js render task API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-RenderTask.html)
+
+Zoom changes resize existing bitmaps until the user pauses for 150 ms. The reader preserves the pointer or viewport focal point and swaps in completed high-DPI renders. A shared intersection observer loads and releases library thumbnail URLs near the viewport.
+
+See [Reader performance](READER_PERFORMANCE.md) for the comparison and reproducible benchmark.

@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 4 is complete. Phase 5 is the next scheduled milestone.
+Phase 5 is complete. Phase 6 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -113,21 +113,21 @@ Acceptance
 
 ## Phase 5 — Performance & Smooth Rendering
 
-- [ ] Virtualize PDF pages.
-- [ ] Render visible pages and nearby pages.
-- [ ] Lazy-load thumbnails.
-- [ ] Implement intelligent page caching.
-- [ ] Cancel unnecessary render tasks.
-- [ ] Release unused canvas memory.
-- [ ] Prevent unnecessary React re-renders.
-- [ ] Optimize high-DPI displays.
-- [ ] Implement smooth zoom preview.
-- [ ] Re-render at final zoom resolution.
-- [ ] Maintain scroll position during zoom.
-- [ ] Optimize large PDF handling.
-- [ ] Support trackpad and touch gestures.
-- [ ] Test with large documents and 500+ page PDFs.
-- [ ] Profile memory usage and rendering performance.
+- [x] Virtualize PDF pages.
+- [x] Render visible pages and nearby pages.
+- [x] Lazy-load thumbnails.
+- [x] Implement intelligent page caching.
+- [x] Cancel unnecessary render tasks.
+- [x] Release unused canvas memory.
+- [x] Prevent unnecessary React re-renders.
+- [x] Optimize high-DPI displays.
+- [x] Implement smooth zoom preview.
+- [x] Re-render at final zoom resolution.
+- [x] Maintain scroll position during zoom.
+- [x] Optimize large PDF handling.
+- [x] Support trackpad and touch gestures.
+- [x] Test with large documents and 500+ page PDFs.
+- [x] Profile memory usage and rendering performance.
 
 ## Phase 6 — Text Selection & Search
 
