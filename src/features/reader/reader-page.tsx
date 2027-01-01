@@ -8,6 +8,7 @@ import { documentName } from "@/features/library/document-view";
 import { ReaderFrame, ReaderSkeleton } from "@/features/reader/reader-frame";
 import { ReaderViewer } from "@/features/reader/reader-viewer";
 import { useReaderDocument } from "@/features/reader/use-reader-document";
+import "@/features/reader/reader-text.css";
 
 export function ReaderPage() {
   const { documentId } = useParams();

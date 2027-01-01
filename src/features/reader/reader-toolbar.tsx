@@ -6,7 +6,9 @@ import {
   Minus,
   Plus,
   RotateCw,
+  Search,
 } from "lucide-react";
+import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import {
   clampPage,
@@ -72,6 +74,9 @@ export function ReaderToolbar({
   onZoom,
   onRotate,
   onFullscreen,
+  onFind,
+  findOpen,
+  findTrigger,
 }: {
   page: number;
   count: number;
@@ -86,6 +91,9 @@ export function ReaderToolbar({
   onZoom: (zoom: Zoom) => void;
   onRotate: () => void;
   onFullscreen: () => void;
+  onFind: () => void;
+  findOpen: boolean;
+  findTrigger: Ref<HTMLButtonElement>;
 }) {
   const first = mode === "spread" ? page <= 2 : page === 1;
   const last =
@@ -207,6 +215,17 @@ export function ReaderToolbar({
             )}
           </Button>
         )}
+        <Button
+          ref={findTrigger}
+          variant="ghost"
+          size="icon"
+          className="size-9"
+          aria-label="Find in PDF"
+          aria-expanded={findOpen}
+          onClick={onFind}
+        >
+          <Search aria-hidden="true" />
+        </Button>
       </div>
     </div>
   );

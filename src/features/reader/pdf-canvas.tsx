@@ -12,7 +12,6 @@ import type { RenderQueue } from "@/features/reader/render-queue";
 export const PdfCanvas = memo(function PdfCanvas({
   pdf,
   number,
-  size,
   rasterScale,
   rotation,
   pixelRatio,
@@ -23,7 +22,6 @@ export const PdfCanvas = memo(function PdfCanvas({
 }: {
   pdf: PDFDocumentProxy;
   number: number;
-  size: Size;
   rasterScale: number;
   rotation: number;
   pixelRatio: number;
@@ -144,18 +142,10 @@ export const PdfCanvas = memo(function PdfCanvas({
   ]);
 
   return (
-    <article
-      data-page={number}
-      aria-label={`Page ${number}`}
-      className="group relative shrink-0 overflow-hidden rounded-[2px] bg-white shadow-float"
-      style={{
-        width: Math.max(1, size.width),
-        height: Math.max(1, size.height),
-      }}
-    >
+    <>
       <div ref={host} className="absolute inset-0" />
       {failedKey === requestKey ? (
-        <div className="absolute inset-0 overflow-auto bg-card p-3 text-center text-sm">
+        <div className="absolute inset-0 z-10 overflow-auto bg-card p-3 text-center text-sm">
           <p role="alert" className="mb-2">
             Page {number} could not be rendered.
           </p>
@@ -175,6 +165,6 @@ export const PdfCanvas = memo(function PdfCanvas({
           <div className="h-2 w-3/4 rounded-full bg-slate-100" />
         </div>
       )}
-    </article>
+    </>
   );
 });

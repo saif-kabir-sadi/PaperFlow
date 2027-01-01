@@ -9,7 +9,11 @@ import {
   useState,
 } from "react";
 import { PdfCanvas } from "@/features/reader/pdf-canvas";
+import { resolveDestination } from "@/features/reader/pdf-links";
+import { PdfPageLayers } from "@/features/reader/pdf-page-layers";
+import { PdfTextIndex, type Match } from "@/features/reader/pdf-text-index";
 import { RasterCache } from "@/features/reader/raster-cache";
+import { ReaderFind } from "@/features/reader/reader-find";
 import { ReaderFrame } from "@/features/reader/reader-frame";
 import {
   BOARD_PADDING,
@@ -29,10 +33,14 @@ import {
 } from "@/features/reader/reader-layout";
 import { ReaderToolbar } from "@/features/reader/reader-toolbar";
 import { RenderQueue } from "@/features/reader/render-queue";
+import { SelectionToolbar } from "@/features/reader/selection-toolbar";
+import { useReaderFind } from "@/features/reader/use-reader-find";
 import { useReaderGestures } from "@/features/reader/use-reader-gestures";
+import { useReaderSelection } from "@/features/reader/use-reader-selection";
 import { saveReadingPosition } from "@/lib/database/document-actions";
 
 const ZOOM_SETTLE_MS = 150;
+const NO_MATCHES: Match[] = [];
 
 export function ReaderViewer({
   id,
@@ -63,12 +71,14 @@ export function ReaderViewer({
   const [measured, setMeasured] = useState(() => new Map<number, Size>());
   const [cache] = useState(() => new RasterCache());
   const [queue] = useState(() => new RenderQueue());
+  const textIndex = useMemo(() => new PdfTextIndex(pdf), [pdf]);
   const frame = useRef<HTMLElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const currentPage = useRef(page);
   const pinnedPage = useRef(true);
   const lastOffset = useRef<Point>({ x: 0, y: 0 });
   const pendingPoint = useRef<Point>(undefined);
+  const linkPoint = useRef<Partial<Point>>(undefined);
   const previous = useRef<{
     layout: ReturnType<typeof pageLayout>;
     mode: ReadingMode;
@@ -134,6 +144,7 @@ export function ReaderViewer({
               : 1,
         }))
       : layout.slots.map((slot) => ({ slot, priority: 0 }));
+  const selection = useReaderSelection(board);
 
   const onSize = useCallback(
     (number: number, size: Size) => {
@@ -228,6 +239,13 @@ export function ReaderViewer({
       x: Math.max(0, target.left - BOARD_PADDING),
       y: target.top - BOARD_PADDING,
     };
+    if (pinnedPage.current && linkPoint.current) {
+      const point = linkPoint.current;
+      if (point.x !== undefined)
+        offset.x = target.left + point.x * target.width - BOARD_PADDING;
+      if (point.y !== undefined)
+        offset.y = target.top + point.y * target.height - BOARD_PADDING;
+    }
     if (!pinnedPage.current && prior?.mode === mode && prior.jump === jump) {
       const old =
         mode === "continuous"
@@ -263,10 +281,96 @@ export function ReaderViewer({
     [count, id],
   );
 
-  function goTo(next: number) {
-    pinnedPage.current = true;
-    changePage(next);
-    setJump((value) => value + 1);
+  const goTo = useCallback(
+    (next: number, point?: Partial<Point>) => {
+      pinnedPage.current = true;
+      linkPoint.current = point;
+      changePage(next);
+      setJump((value) => value + 1);
+    },
+    [changePage],
+  );
+
+  const find = useReaderFind(textIndex, currentPage, goTo);
+
+  const revealMatch = useCallback((marker: HTMLElement) => {
+    const element = board.current;
+    if (!element) return;
+    const area = element.getBoundingClientRect();
+    const match = marker.getBoundingClientRect();
+    if (match.top < area.top + 12 || match.bottom > area.bottom - 12) {
+      pinnedPage.current = false;
+      element.scrollTop += match.top - area.top - element.clientHeight * 0.3;
+    }
+    if (match.left < area.left + 8 || match.right > area.right - 8) {
+      pinnedPage.current = false;
+      element.scrollLeft += match.left - area.left - element.clientWidth * 0.3;
+    }
+    lastOffset.current = { x: element.scrollLeft, y: element.scrollTop };
+  }, []);
+
+  const followLink = useCallback(
+    (destination: string | unknown[]) => {
+      void (async () => {
+        const target = await resolveDestination(pdf, destination);
+        if (!target) throw new Error("Missing destination");
+        if (target.x === undefined && target.y === undefined) {
+          goTo(target.page);
+          return;
+        }
+        const destinationPage = await pdf.getPage(target.page);
+        const view = destinationPage.getViewport({
+          scale: 1,
+          rotation: (destinationPage.rotate + rotation) % 360,
+        });
+        const [x, y] = view.convertToViewportPoint(
+          target.x ?? destinationPage.view[0] ?? 0,
+          target.y ?? destinationPage.view[3] ?? 0,
+        );
+        const sideways = view.rotation % 180 !== 0;
+        goTo(target.page, {
+          x:
+            (sideways ? target.y : target.x) === undefined
+              ? undefined
+              : Math.min(1, Math.max(0, x! / view.width)),
+          y:
+            (sideways ? target.x : target.y) === undefined
+              ? undefined
+              : Math.min(1, Math.max(0, y! / view.height)),
+        });
+      })().catch(() =>
+        setNotice("This PDF link points to an unavailable location."),
+      );
+    },
+    [goTo, pdf, rotation],
+  );
+
+  // Keep the native selection connected during a long drag without keeping its rasters.
+  const mounted = new Map(
+    visible.map((entry) => [entry.slot.number, { ...entry, raster: true }]),
+  );
+  if (mode === "continuous") {
+    let first = selection.span?.first;
+    let last = selection.span?.last;
+    if (selection.dragPage && visible.length) {
+      first = Math.min(
+        first ?? selection.dragPage,
+        selection.dragPage,
+        visible[0]!.slot.number,
+      );
+      last = Math.max(
+        last ?? selection.dragPage,
+        selection.dragPage,
+        visible.at(-1)!.slot.number,
+      );
+    }
+    if (first && last) {
+      for (let number = first; number <= last; number += 1) {
+        const slot = layout.slots[number - 1];
+        if (slot && !mounted.has(number))
+          mounted.set(number, { slot, priority: 2, raster: false });
+      }
+    }
   }
 
   function step(direction: -1 | 1) {
@@ -338,7 +442,20 @@ export function ReaderViewer({
         }}
         onRotate={() => setRotation((value) => (value + 90) % 360)}
         onFullscreen={() => void toggleFullscreen()}
+        onFind={find.reveal}
+        findOpen={find.open}
+        findTrigger={find.trigger}
       />
+      {find.open && (
+        <ReaderFind
+          query={find.query}
+          active={find.active}
+          field={find.field}
+          onQuery={find.setQuery}
+          onStep={find.step}
+          onClose={find.close}
+        />
+      )}
       {notice && (
         <p
           role="status"
@@ -373,28 +490,54 @@ export function ReaderViewer({
           className="relative min-h-full min-w-full"
         >
           {viewport &&
-            visible.map(({ slot, priority }) => (
-              <div
-                key={slot.number}
-                style={{ top: slot.top, left: slot.left }}
-                className="absolute"
-              >
-                <PdfCanvas
-                  pdf={pdf}
-                  number={slot.number}
-                  size={slot}
-                  rasterScale={settledScale ?? scale}
-                  rotation={rotation}
-                  pixelRatio={pixelRatio}
-                  priority={priority}
-                  cache={cache}
-                  queue={queue}
-                  onSize={onSize}
-                />
-              </div>
-            ))}
+            [...mounted.values()]
+              .sort((a, b) => a.slot.number - b.slot.number)
+              .map(({ slot, priority, raster }) => (
+                <article
+                  key={slot.number}
+                  data-page={slot.number}
+                  aria-label={`Page ${slot.number}`}
+                  style={{
+                    top: slot.top,
+                    left: slot.left,
+                    width: slot.width,
+                    height: slot.height,
+                  }}
+                  className="group absolute overflow-hidden rounded-[2px] bg-white shadow-float"
+                >
+                  {raster && (
+                    <PdfCanvas
+                      pdf={pdf}
+                      number={slot.number}
+                      rasterScale={settledScale ?? scale}
+                      rotation={rotation}
+                      pixelRatio={pixelRatio}
+                      priority={priority}
+                      cache={cache}
+                      queue={queue}
+                      onSize={onSize}
+                    />
+                  )}
+                  <PdfPageLayers
+                    store={textIndex}
+                    number={slot.number}
+                    rotation={rotation}
+                    scale={scale}
+                    matches={find.matches.get(slot.number) ?? NO_MATCHES}
+                    activeId={
+                      find.selected?.page === slot.number
+                        ? find.selected.id
+                        : undefined
+                    }
+                    onReveal={revealMatch}
+                    onLink={followLink}
+                    linksEnabled={raster}
+                  />
+                </article>
+              ))}
         </div>
       </div>
+      <SelectionToolbar selection={selection} />
     </ReaderFrame>
   );
 }

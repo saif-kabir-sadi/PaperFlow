@@ -1,0 +1,70 @@
+.pdf-text-layer {
+  --total-scale-factor: calc(var(--pdf-layer-scale) * var(--pdf-user-unit, 1));
+  --scale-round-x: 0.01px;
+  --scale-round-y: 0.01px;
+  --min-font-size: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  user-select: text;
+}
+
+.pdf-text-layer :is(span, br) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  position: absolute;
+  color: transparent;
+  font-size: calc(
+    var(--total-scale-factor) * var(--min-font-size) * var(--font-height)
+  );
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x))
+    scale(calc(1 / var(--min-font-size)));
+  user-select: text;
+}
+
+.pdf-text-layer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.pdf-text-layer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.pdf-text-layer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+.pdf-text-layer ::selection {
+  background: color-mix(in srgb, #536cf2 42%, transparent);
+  color: transparent;
+}
+
+.pdf-text-layer br::selection {
+  background: transparent;
+}
+
+.pdf-find-marker {
+  position: absolute;
+  border-radius: 2px;
+  background: rgb(255 215 79 / 52%);
+}
+
+.pdf-find-marker[data-active="true"] {
+  z-index: 1;
+  background: rgb(255 163 52 / 72%);
+  outline: 1px solid #aa5b00;
+}
+
+.pdf-page-link:is(:hover, :focus-visible) {
+  background: rgb(80 120 246 / 15%);
+}
