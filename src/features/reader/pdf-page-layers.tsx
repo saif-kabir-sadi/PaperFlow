@@ -1,5 +1,6 @@
 import { TextLayer, type PageViewport } from "pdfjs-dist";
 import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { registerMarkupViewport } from "@/features/reader/markup-geometry";
 import { pageLinks, type PdfLink } from "@/features/reader/pdf-links";
 import {
   matchPieces,
@@ -7,8 +8,13 @@ import {
   type PageIndex,
   type PdfTextIndex,
 } from "@/features/reader/pdf-text-index";
+import type { Size } from "@/features/reader/reader-layout";
+import { TextMarkupLayer } from "@/features/reader/text-markup-layer";
+import type { PageMarkup } from "@/features/reader/use-text-markups";
 
 const percent = (value: number) => `${value * 100}%`;
+// Scale the whole text surface so browser font hinting cannot move its bounds on zoom.
+const TEXT_LAYER_SCALE = 2;
 
 function linkPosition(link: PdfLink, viewport: PageViewport): CSSProperties {
   const [x1, y1, x2, y2] = link.bounds;
@@ -34,6 +40,7 @@ type TextGeometry = {
   index: PageIndex;
   spans: HTMLElement[];
   rotation: number;
+  viewport: PageViewport;
 };
 
 type Bounds = { left: number; right: number; top: number; bottom: number };
@@ -76,6 +83,8 @@ export const PdfPageLayers = memo(function PdfPageLayers({
   onReveal,
   onLink,
   linksEnabled,
+  markups,
+  onSize,
 }: {
   store: PdfTextIndex;
   number: number;
@@ -86,6 +95,8 @@ export const PdfPageLayers = memo(function PdfPageLayers({
   onReveal: (element: HTMLElement) => void;
   onLink: (destination: string | unknown[]) => void;
   linksEnabled: boolean;
+  markups: PageMarkup[];
+  onSize: (number: number, size: Size) => void;
 }) {
   const text = useRef<HTMLDivElement>(null);
   const highlights = useRef<HTMLDivElement>(null);
@@ -101,6 +112,7 @@ export const PdfPageLayers = memo(function PdfPageLayers({
     if (!container) return;
     let disposed = false;
     let layer: TextLayer | undefined;
+    let unregister: (() => void) | undefined;
     void Promise.all([store.pdf.getPage(number), store.getContent(number)])
       .then(async ([page, content]) => {
         if (disposed) return;
@@ -109,6 +121,15 @@ export const PdfPageLayers = memo(function PdfPageLayers({
           scale: 1,
           rotation: (page.rotate + rotation) % 360,
         });
+        const native = page.getViewport({ scale: 1 });
+        if (
+          Number.isFinite(native.width) &&
+          Number.isFinite(native.height) &&
+          native.width > 0 &&
+          native.height > 0
+        ) {
+          onSize(number, { width: native.width, height: native.height });
+        }
         layer = new TextLayer({
           textContentSource: content,
           container,
@@ -116,20 +137,23 @@ export const PdfPageLayers = memo(function PdfPageLayers({
         });
         await layer.render();
         if (disposed) return;
+        unregister = registerMarkupViewport(container, viewport);
         for (const span of layer.textDivs) span.dataset.pdfRun = "";
         setGeometry({
           index: store.getPageIndex(number, content),
           spans: layer.textDivs,
           rotation,
+          viewport,
         });
       })
       .catch(() => undefined);
     return () => {
       disposed = true;
       layer?.cancel();
+      unregister?.();
       container.replaceChildren();
     };
-  }, [number, rotation, store]);
+  }, [number, rotation, store, onSize]);
 
   useEffect(() => {
     if (!linksEnabled) return;
@@ -198,16 +222,25 @@ export const PdfPageLayers = memo(function PdfPageLayers({
 
   return (
     <>
+      {geometry?.rotation === rotation && (
+        <TextMarkupLayer viewport={geometry.viewport} markups={markups} />
+      )}
       <div
         ref={highlights}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-1"
       />
       <div
-        ref={text}
-        className="pdf-text-layer"
-        style={{ "--pdf-layer-scale": scale } as CSSProperties}
-      />
+        className="absolute top-0 left-0 z-2 origin-top-left"
+        style={
+          {
+            "--pdf-layer-scale": TEXT_LAYER_SCALE,
+            transform: `scale(${scale / TEXT_LAYER_SCALE})`,
+          } as CSSProperties
+        }
+      >
+        <div ref={text} className="pdf-text-layer" />
+      </div>
       {linksEnabled && targets?.rotation === rotation && (
         <div className="pointer-events-none absolute inset-0 z-3">
           {targets.links.map((link, index) => {

@@ -7,10 +7,10 @@ export async function updateDocuments(
   action: Action,
   database = libraryDb,
 ) {
-  const { documents, documentFiles, thumbnails } = database;
+  const { documents, documentFiles, thumbnails, textMarkups } = database;
   return database.transaction(
     "rw",
-    [documents, documentFiles, thumbnails],
+    [documents, documentFiles, thumbnails, textMarkups],
     async () => {
       const now = Date.now();
       const records = await documents.bulkGet(ids);
@@ -24,6 +24,7 @@ export async function updateDocuments(
         const keys = active.flatMap((record) => (record ? [record.id] : []));
         await documentFiles.bulkDelete(keys);
         await thumbnails.bulkDelete(keys);
+        await textMarkups.where("documentId").anyOf(keys).delete();
         await documents.bulkDelete(keys);
         return;
       }

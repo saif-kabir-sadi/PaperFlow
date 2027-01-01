@@ -3,11 +3,14 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { MarkupControls } from "@/features/reader/markup-controls";
+import type { MarkupKind } from "@/features/reader/markup-types";
 import { PdfCanvas } from "@/features/reader/pdf-canvas";
 import { resolveDestination } from "@/features/reader/pdf-links";
 import { PdfPageLayers } from "@/features/reader/pdf-page-layers";
@@ -37,10 +40,15 @@ import { SelectionToolbar } from "@/features/reader/selection-toolbar";
 import { useReaderFind } from "@/features/reader/use-reader-find";
 import { useReaderGestures } from "@/features/reader/use-reader-gestures";
 import { useReaderSelection } from "@/features/reader/use-reader-selection";
+import {
+  useTextMarkups,
+  type PageMarkup,
+} from "@/features/reader/use-text-markups";
 import { saveReadingPosition } from "@/lib/database/document-actions";
 
 const ZOOM_SETTLE_MS = 150;
 const NO_MATCHES: Match[] = [];
+const NO_MARKUPS: PageMarkup[] = [];
 
 export function ReaderViewer({
   id,
@@ -145,6 +153,55 @@ export function ReaderViewer({
         }))
       : layout.slots.map((slot) => ({ slot, priority: 0 }));
   const selection = useReaderSelection(board);
+  const markup = useTextMarkups(id);
+
+  function createMarkup(kind: MarkupKind) {
+    const captured = selection.captureMarkup();
+    if (!captured) return false;
+    void markup
+      .create(kind, captured.selectedText, captured.pages)
+      .then((saved) => {
+        if (saved) captured.clear();
+      });
+    return true;
+  }
+
+  const markupHotkey = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.repeat ||
+      event.altKey ||
+      !markup.ready ||
+      markup.busy ||
+      (target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable]"))
+    )
+      return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
+      const redo = key === "y" || (key === "z" && event.shiftKey);
+      if (redo && markup.canRedo) {
+        event.preventDefault();
+        markup.redo();
+      } else if (key === "z" && !event.shiftKey && markup.canUndo) {
+        event.preventDefault();
+        markup.undo();
+      }
+      return;
+    }
+    if (key === "h" && !event.shiftKey && createMarkup("highlight"))
+      event.preventDefault();
+    if (key === "u" && createMarkup(event.shiftKey ? "squiggly" : "underline"))
+      event.preventDefault();
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => markupHotkey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   const onSize = useCallback(
     (number: number, size: Size) => {
@@ -421,7 +478,11 @@ export function ReaderViewer({
   }
 
   return (
-    <ReaderFrame title={title} frameRef={frame}>
+    <ReaderFrame
+      title={title}
+      frameRef={frame}
+      actions={<MarkupControls markup={markup} onGoTo={goTo} />}
+    >
       <ReaderToolbar
         page={page}
         count={count}
@@ -532,12 +593,26 @@ export function ReaderViewer({
                     onReveal={revealMatch}
                     onLink={followLink}
                     linksEnabled={raster}
+                    markups={markup.pages.get(slot.number) ?? NO_MARKUPS}
+                    onSize={onSize}
                   />
                 </article>
               ))}
         </div>
       </div>
-      <SelectionToolbar selection={selection} />
+      <SelectionToolbar
+        selection={selection}
+        onMarkup={createMarkup}
+        canMarkup={markup.ready && !markup.busy}
+      />
+      {markup.message && (
+        <p
+          role="status"
+          className="pointer-events-none fixed right-3 bottom-3 z-20 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-float"
+        >
+          {markup.message}
+        </p>
+      )}
     </ReaderFrame>
   );
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { markupViewport, toPdfQuad } from "@/features/reader/markup-geometry";
+import type { MarkupPage } from "@/features/reader/markup-types";
 
 type Span = { first: number; last: number };
 type Position = { left: number; top: number };
@@ -24,10 +26,19 @@ function viewerRange(board: HTMLElement) {
   return selection.getRangeAt(0);
 }
 
-function selectedText(board: HTMLElement, range: Range) {
+function readSelection(
+  board: HTMLElement,
+  range: Range,
+  captureGeometry = false,
+) {
   const pages: string[] = [];
+  const geometry: MarkupPage[] = [];
   for (const layer of board.querySelectorAll(".pdf-text-layer")) {
     if (!range.intersectsNode(layer)) continue;
+    const page = owner(layer);
+    const viewport = captureGeometry ? markupViewport(layer) : undefined;
+    const bounds = viewport ? layer.getBoundingClientRect() : undefined;
+    const quads: MarkupPage["quads"] = [];
     let text = "";
     for (const element of layer.querySelectorAll("[data-pdf-run], br")) {
       if (!range.intersectsNode(element)) continue;
@@ -49,11 +60,31 @@ function selectedText(board: HTMLElement, range: Range) {
           : range.endContainer === element && range.endOffset === 0
             ? 0
             : node.length;
-      if (end > start) text += node.data.slice(start, end);
+      if (end <= start) continue;
+      text += node.data.slice(start, end);
+      if (viewport && bounds && node.data.slice(start, end).trim()) {
+        const run = document.createRange();
+        run.setStart(node, start);
+        run.setEnd(node, end);
+        const angle =
+          Number.parseFloat(
+            (element as HTMLElement).style.getPropertyValue("--rotate"),
+          ) || 0;
+        for (const rect of run.getClientRects()) {
+          const quad = toPdfQuad(
+            rect,
+            bounds,
+            viewport,
+            viewport.rotation + angle,
+          );
+          if (quad) quads.push(quad);
+        }
+      }
     }
     if (text.trim()) pages.push(text.trimEnd());
+    if (page && quads.length) geometry.push({ page, quads });
   }
-  return pages.join("\n\n");
+  return { selectedText: pages.join("\n\n"), pages: geometry };
 }
 
 export function useReaderSelection(board: RefObject<HTMLDivElement | null>) {
@@ -101,7 +132,7 @@ export function useReaderSelection(board: RefObject<HTMLDivElement | null>) {
         return;
       }
       setPosition({
-        left: Math.max(8, Math.min(window.innerWidth - 132, rect.left)),
+        left: Math.max(8, Math.min(window.innerWidth - 310, rect.left)),
         top: Math.min(
           boardBounds.bottom - 42,
           Math.max(boardBounds.top + 4, rect.top - 45),
@@ -139,7 +170,7 @@ export function useReaderSelection(board: RefObject<HTMLDivElement | null>) {
         return;
       const range = viewerRange(element!);
       if (!range || !event.clipboardData) return;
-      const value = selectedText(element!, range);
+      const { selectedText: value } = readSelection(element!, range);
       if (!value) return;
       event.preventDefault();
       event.clipboardData.setData("text/plain", value);
@@ -165,7 +196,7 @@ export function useReaderSelection(board: RefObject<HTMLDivElement | null>) {
     const element = board.current;
     const range = element && viewerRange(element);
     if (!element || !range) return;
-    const value = selectedText(element, range);
+    const { selectedText: value } = readSelection(element, range);
     if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
@@ -174,5 +205,27 @@ export function useReaderSelection(board: RefObject<HTMLDivElement | null>) {
       setFeedback("Use Ctrl or Cmd + C");
     }
   }
-  return { span, dragPage, position, copy, feedback };
+  function captureMarkup() {
+    const element = board.current;
+    const range = element && viewerRange(element);
+    if (!element || !range) return undefined;
+    const original = range.cloneRange();
+    const data = readSelection(element, range, true);
+    if (!data.pages.length || !data.selectedText) return undefined;
+    return {
+      ...data,
+      clear() {
+        const current = viewerRange(element);
+        if (
+          current &&
+          current.compareBoundaryPoints(Range.START_TO_START, original) === 0 &&
+          current.compareBoundaryPoints(Range.END_TO_END, original) === 0
+        ) {
+          window.getSelection()?.removeAllRanges();
+        }
+      },
+    };
+  }
+
+  return { span, dragPage, position, copy, feedback, captureMarkup };
 }

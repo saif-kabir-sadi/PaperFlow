@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { TextMarkup } from "@/features/reader/markup-types";
 
 export interface DocumentRecord {
   id: string;
@@ -32,6 +33,7 @@ export function createLibraryDatabase(name: string) {
     documents: EntityTable<DocumentRecord, "id">;
     documentFiles: EntityTable<DocumentFile, "documentId">;
     thumbnails: EntityTable<Thumbnail, "documentId">;
+    textMarkups: EntityTable<TextMarkup, "id">;
   };
 
   database.version(1).stores({
@@ -39,6 +41,7 @@ export function createLibraryDatabase(name: string) {
     documentFiles: "documentId",
     thumbnails: "documentId",
   });
+  database.version(2).stores({ textMarkups: "id, documentId" });
   return database;
 }
 
