@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the PDF.js text layer, multi-line and multi-page selection, and a floating copy toolbar.
+- Added document-wide search, transient match markers, case and whole-word controls, keyboard navigation and an image-only PDF message.
+- Added safe external links and internal PDF destinations, with tests for Bengali Unicode extraction and search.
+
 - Virtualized continuous page rendering, prioritized visible PDF work and bounded the cache of reusable canvases.
 - Added trackpad and touchscreen zoom gestures, immediate bitmap previews, and full-resolution redraws that preserve the focal point.
 - Reduced document opening work by measuring pages on demand and released library thumbnail URLs outside the viewport.

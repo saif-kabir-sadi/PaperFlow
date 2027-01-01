@@ -55,3 +55,11 @@ The render queue runs at most two tasks and gives visible pages priority. A page
 Zoom changes resize existing bitmaps until the user pauses for 150 ms. The reader preserves the pointer or viewport focal point and swaps in completed high-DPI renders. A shared intersection observer loads and releases library thumbnail URLs near the viewport.
 
 See [Reader performance](READER_PERFORMANCE.md) for the comparison and reproducible benchmark.
+
+## Phase 6 PDF text and links
+
+PDF.js supplies selectable text runs in page coordinates. The text layer uses the same page scale, rotation and user unit as the canvas. Continuous selection retains the text layers connecting the selection endpoints. Raster work still follows the virtual render window.
+
+The reader keeps a small cache of full PDF.js text results and builds a compact Unicode text index per page. Search traverses the document locally in batches, reuses completed page indices and supersedes outdated queries. Match offsets map back to the original text runs so the DOM can draw transient search markers without rewriting selectable text. Search matches within a page and can span its line breaks. Copy follows PDF.js text order. Extraction quality depends on the PDF's text and Unicode mappings. [PDF.js page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html)
+
+The reader exposes HTTP, HTTPS and mailto links and resolves named and explicit internal destinations through PDF.js. External links open with opener isolation. PDF actions such as scripts and file launches have no handler in the reader. [PDF.js document API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFDocumentProxy.html)

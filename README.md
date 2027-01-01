@@ -1,6 +1,6 @@
 # PaperFlow
 
-PaperFlow is a local-first PDF workspace under development. Phase 5 improves rendering, scrolling and zooming in the in-app PDF reader.
+PaperFlow is a local-first PDF workspace under development. Phase 6 adds selectable PDF text and in-document search.
 
 ## Start locally
 
@@ -36,6 +36,14 @@ Select a document name to open the reader. Choose continuous scrolling, single-p
 PaperFlow saves the current page for each document and restores it when you reopen the reader or reload the page. Browser Back and Forward move between the library and reader. Arrow Left and Arrow Right move between pages or spreads when the PDF area has keyboard focus. A failed page render can be retried in place.
 
 Pinch with two fingers on a touchscreen or use trackpad pinch to zoom around the gesture. You can also hold Ctrl or Cmd while scrolling over the PDF. Ordinary scrolling pans the document. The reader previews the zoom immediately and sharpens the pages after the gesture settles.
+
+## Select and find PDF text
+
+Select text across lines or pages in continuous or two-page mode. Choose **Copy text** in the selection toolbar or use the browser's copy shortcut.
+
+Open **Find in PDF** using the toolbar or Ctrl/Cmd+F. Use Enter or Shift+Enter to move between matches, and Escape to close search. **Match case** and **Whole words** refine the results. Search supports Bengali and English when the PDF supplies usable Unicode text. Search reports when a document has no selectable text, as is common with image-only scans. OCR is a separate roadmap phase.
+
+PDF links can lead to another location in the document or open permitted external URLs. Search results and selections are local to the current reader session.
 
 ## Verification
 

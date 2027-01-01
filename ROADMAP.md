@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 5 is complete. Phase 6 is the next scheduled milestone.
+Phase 6 is complete. Phase 7 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -131,21 +131,21 @@ Acceptance
 
 ## Phase 6 — Text Selection & Search
 
-- [ ] Implement accurate PDF.js text layer.
-- [ ] Support text selection across multiple lines.
-- [ ] Support selection across pages.
-- [ ] Implement copy selected text.
-- [ ] Implement floating selection toolbar.
-- [ ] Implement in-document search.
-- [ ] Highlight search results.
-- [ ] Implement next and previous match.
-- [ ] Display search result count.
-- [ ] Implement case-sensitive search.
-- [ ] Implement whole-word search.
-- [ ] Implement Ctrl/Cmd + F.
-- [ ] Implement external and internal PDF links safely.
-- [ ] Support Bengali and English text where the PDF contains usable text mappings.
-- [ ] Detect scanned PDFs without selectable text.
+- [x] Implement accurate PDF.js text layer.
+- [x] Support text selection across multiple lines.
+- [x] Support selection across pages.
+- [x] Implement copy selected text.
+- [x] Implement floating selection toolbar.
+- [x] Implement in-document search.
+- [x] Highlight search results.
+- [x] Implement next and previous match.
+- [x] Display search result count.
+- [x] Implement case-sensitive search.
+- [x] Implement whole-word search.
+- [x] Implement Ctrl/Cmd + F.
+- [x] Implement external and internal PDF links safely.
+- [x] Support Bengali and English text where the PDF contains usable text mappings.
+- [x] Detect scanned PDFs without selectable text.
 
 ## Phase 7 — Text Highlighting
 
