@@ -78,12 +78,13 @@ test("renders pages, changes layouts and saves position across history and reloa
   await zoom.press("Enter");
   await expect(zoom).toHaveValue("125");
   await expect(canvas(2)).toHaveAttribute("data-rendered", "true");
-  const before = await canvas(2).boundingBox();
+  const paper = board.locator('[data-page="2"]');
+  const before = (await paper.boundingBox())!;
   await page.getByRole("button", { name: "Rotate clockwise" }).click();
   await expect(canvas(2)).toHaveAttribute("data-rotation", "90");
-  const after = await canvas(2).boundingBox();
-  expect(after?.width).toBeCloseTo(before!.height, 0);
-  expect(after?.height).toBeCloseTo(before!.width, 0);
+  const after = (await paper.boundingBox())!;
+  expect(after.width).toBeCloseTo(before.height, 0);
+  expect(after.height).toBeCloseTo(before.width, 0);
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(zoom).toHaveValue("150");
   await page.getByRole("button", { name: "Zoom out" }).click();
