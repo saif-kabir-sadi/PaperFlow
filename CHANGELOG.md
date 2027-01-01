@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added persistent highlights, underlines, strikeouts and squiggly underlines with preset or custom colors and adjustable opacity.
+- Added multi-line and multi-page PDF-coordinate markup, editing, deletion and reader-session undo and redo.
+- Added a version 2 database store for grouped markups, leaving existing PDF blobs intact.
+
 - Added the PDF.js text layer, multi-line and multi-page selection, and a floating copy toolbar.
 - Added document-wide search, transient match markers, case and whole-word controls, keyboard navigation and an image-only PDF message.
 - Added safe external links and internal PDF destinations, with tests for Bengali Unicode extraction and search.

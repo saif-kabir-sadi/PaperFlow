@@ -63,3 +63,9 @@ PDF.js supplies selectable text runs in page coordinates. The text layer uses th
 The reader keeps a small cache of full PDF.js text results and builds a compact Unicode text index per page. Search traverses the document locally in batches, reuses completed page indices and supersedes outdated queries. Match offsets map back to the original text runs so the DOM can draw transient search markers without rewriting selectable text. Search matches within a page and can span its line breaks. Copy follows PDF.js text order. Extraction quality depends on the PDF's text and Unicode mappings. [PDF.js page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html)
 
 The reader exposes HTTP, HTTPS and mailto links and resolves named and explicit internal destinations through PDF.js. External links open with opener isolation. PDF actions such as scripts and file launches have no handler in the reader. [PDF.js document API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFDocumentProxy.html)
+
+## Phase 7 text markup
+
+The reader captures the selected portions of PDF.js text runs and converts each browser range rectangle into an ordered quadrilateral in the page's PDF coordinate space. It projects saved quads through the current viewport and renders markups in an SVG overlay. The text surface scales as a unit to keep font metrics stable through zoom. Markup geometry stays independent of scroll, zoom, rotation and device pixel ratio. Text drawn at an arbitrary angle uses the browser's axis-aligned range bounds. [PDF.js page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html)
+
+The text markup store indexes records by document ID. One record groups the geometry and excerpt for every page in a selection. Undo and redo replay persisted changes during the current reader session. They check the recorded revision so another tab's updates are preserved. [Database](DATABASE.md)

@@ -1,6 +1,6 @@
 # PaperFlow
 
-PaperFlow is a local-first PDF workspace under development. Phase 6 adds selectable PDF text and in-document search.
+PaperFlow is a local-first PDF workspace under development. Phase 7 adds persistent PDF text markup.
 
 ## Start locally
 
@@ -44,6 +44,14 @@ Select text across lines or pages in continuous or two-page mode. Choose **Copy 
 Open **Find in PDF** using the toolbar or Ctrl/Cmd+F. Use Enter or Shift+Enter to move between matches, and Escape to close search. **Match case** and **Whole words** refine the results. Search supports Bengali and English when the PDF supplies usable Unicode text. Search reports when a document has no selectable text, as is common with image-only scans. OCR is a separate roadmap phase.
 
 PDF links can lead to another location in the document or open permitted external URLs. Search results and selections are local to the current reader session.
+
+## Mark up PDF text
+
+Select text and choose **Highlight**, **Underline**, **Strikeout** or **Squiggly underline**. Press **H** to highlight, **U** to underline, or **Shift+U** for a squiggly underline. A selection across several pages is saved as one markup.
+
+Open **Text markups** to choose a preset or custom color and opacity for new markups. Select a saved entry to edit its type, color and opacity or delete it. Use the reader's Undo and Redo controls, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z, during the current reader session.
+
+Markups and their selected excerpts are saved in this browser and restored when a PDF is reopened. The original file retains its source bytes. Markup excerpts, including excerpts from password-protected PDFs opened in the reader, are stored as plain text in this browser's IndexedDB.
 
 ## Verification
 

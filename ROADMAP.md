@@ -1,6 +1,6 @@
 # Roadmap
 
-Phase 6 is complete. Phase 7 is the next scheduled milestone.
+Phase 7 is complete. Phase 8 is the next scheduled milestone.
 
 The repository began with a README. The planning checklist records the documentation established here and the detailed domain design still to be tracked.
 
@@ -149,24 +149,24 @@ Acceptance
 
 ## Phase 7 — Text Highlighting
 
-- [ ] Implement text highlighting.
-- [ ] Support multiple highlight colors.
-- [ ] Yellow, green, blue, pink, orange and purple.
-- [ ] Implement custom highlight colors.
-- [ ] Implement highlight opacity.
-- [ ] Implement underline.
-- [ ] Implement strikeout.
-- [ ] Implement squiggly underline.
-- [ ] Implement multiline highlighting.
-- [ ] Implement multipage highlighting.
-- [ ] Edit existing highlights.
-- [ ] Delete highlights.
-- [ ] Change highlight colors.
-- [ ] Highlight selected text using keyboard shortcuts.
-- [ ] Automatically save highlights.
-- [ ] Restore highlights when reopening.
-- [ ] Store selected text with each highlight.
-- [ ] Implement undo and redo.
+- [x] Implement text highlighting.
+- [x] Support multiple highlight colors.
+- [x] Yellow, green, blue, pink, orange and purple.
+- [x] Implement custom highlight colors.
+- [x] Implement highlight opacity.
+- [x] Implement underline.
+- [x] Implement strikeout.
+- [x] Implement squiggly underline.
+- [x] Implement multiline highlighting.
+- [x] Implement multipage highlighting.
+- [x] Edit existing highlights.
+- [x] Delete highlights.
+- [x] Change highlight colors.
+- [x] Highlight selected text using keyboard shortcuts.
+- [x] Automatically save highlights.
+- [x] Restore highlights when reopening.
+- [x] Store selected text with each highlight.
+- [x] Implement undo and redo.
 
 ## Phase 8 — Notes & Comments
 
